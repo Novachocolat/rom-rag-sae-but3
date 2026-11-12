@@ -6,7 +6,9 @@ import { env } from '../env.js'
 import {
   detectHeaderSize,
   hashFile,
+  isLibraryDirectory,
   listSubdirectories,
+  readFileHead,
   resolveWithinRoot,
   walkDirectory,
 } from './filesystem.storage.js'
@@ -29,6 +31,14 @@ describe('resolveWithinRoot', () => {
   ])('rejects hostile path: %s (%s)', (hostilePath) => {
     expect(() => resolveWithinRoot(hostilePath)).toThrow()
   })
+
+  it('keeps a URL-encoded traversal (%2e%2e) inside the root, as a literal name', () => {
+    const resolved = resolveWithinRoot('%2e%2e/%2e%2e/etc/passwd')
+
+    expect(
+      resolved.startsWith(path.resolve(env.ROM_LIBRARY_ROOT) + path.sep),
+    ).toBe(true)
+  })
 })
 
 describe('walkDirectory', () => {
@@ -47,11 +57,12 @@ describe('walkDirectory', () => {
 
     const entries = await collect(walkDirectory(root))
 
-    expect(entries.map((e) => e.relativePath).sort()).toEqual(
-      ['a/b/deep.gba', 'a/mid.gba', 'top.gba'].map((p) =>
-        p.replaceAll('/', path.sep),
-      ),
-    )
+    // relativePath is always POSIX, regardless of the host OS
+    expect(entries.map((e) => e.relativePath).sort()).toEqual([
+      'a/b/deep.gba',
+      'a/mid.gba',
+      'top.gba',
+    ])
     expect(
       entries.find((e) => e.relativePath.endsWith('top.gba')),
     ).toMatchObject({ sizeBytes: 3 })
@@ -93,10 +104,19 @@ describe('walkDirectory', () => {
     expect(entries.map((e) => e.relativePath)).toEqual(['visible.gba'])
   })
 
-  it('ignores symlinks instead of following them', async () => {
+  it('ignores symlinks instead of following them', async (ctx) => {
     root = await mkdtemp(path.join(tmpdir(), 'walk-'))
     await writeFile(path.join(root, 'real.gba'), 'x')
-    await symlink(path.join(root, 'real.gba'), path.join(root, 'link.gba'))
+    try {
+      await symlink(path.join(root, 'real.gba'), path.join(root, 'link.gba'))
+    } catch (error) {
+      // Creating symlinks requires Developer Mode or admin rights on Windows
+      if ((error as NodeJS.ErrnoException).code === 'EPERM') {
+        ctx.skip()
+        return
+      }
+      throw error
+    }
 
     const entries = await collect(walkDirectory(root))
 
@@ -139,6 +159,45 @@ describe('hashFile', () => {
       headerBytesSkipped: 512,
     })
   })
+
+  it('rejects a file that does not exist instead of hanging', async () => {
+    await expect(
+      hashFile(path.join(tmpdir(), 'missing-rom-file.gba')),
+    ).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('hashes an empty (corrupted) file without any data-only digest', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'hash-'))
+    const empty = path.join(root, 'empty.nes')
+    await writeFile(empty, '')
+
+    try {
+      await expect(hashFile(empty)).resolves.toEqual({
+        md5: 'd41d8cd98f00b204e9800998ecf8427e',
+        sha1: 'da39a3ee5e6b4b0d3255bfef95601890afd80709',
+        md5Data: undefined,
+        sha1Data: undefined,
+        headerBytesSkipped: 0,
+      })
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('readFileHead', () => {
+  it('returns at most `length` bytes, fewer for a shorter file', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'head-'))
+    const file = path.join(root, 'short.gb')
+    await writeFile(file, Buffer.from([1, 2, 3]))
+
+    try {
+      await expect(readFileHead(file, 2)).resolves.toEqual(Buffer.from([1, 2]))
+      await expect(readFileHead(file)).resolves.toEqual(Buffer.from([1, 2, 3]))
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
 })
 
 describe('listSubdirectories', () => {
@@ -156,6 +215,47 @@ describe('listSubdirectories', () => {
     } finally {
       env.ROM_LIBRARY_ROOT = originalRoot
       await rm(root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('isLibraryDirectory', () => {
+  it('accepts an existing directory and rejects a file or a missing path', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'library-'))
+    await mkdir(path.join(root, 'snes'))
+    await writeFile(path.join(root, 'game.gba'), 'x')
+
+    const originalRoot = env.ROM_LIBRARY_ROOT
+    env.ROM_LIBRARY_ROOT = root
+    try {
+      await expect(isLibraryDirectory('')).resolves.toBe(true)
+      await expect(isLibraryDirectory('snes')).resolves.toBe(true)
+      await expect(isLibraryDirectory('game.gba')).resolves.toBe(false)
+      await expect(isLibraryDirectory('missing')).resolves.toBe(false)
+    } finally {
+      env.ROM_LIBRARY_ROOT = originalRoot
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('rejects a hostile path before touching the disk', async () => {
+    await expect(isLibraryDirectory('../etc')).rejects.toThrow()
+  })
+
+  it('rejects a symlinked directory that leads outside the root', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'library-'))
+    const outside = await mkdtemp(path.join(tmpdir(), 'outside-'))
+    // A junction needs no admin rights on Windows; the type is ignored elsewhere
+    await symlink(outside, path.join(root, 'escape'), 'junction')
+
+    const originalRoot = env.ROM_LIBRARY_ROOT
+    env.ROM_LIBRARY_ROOT = root
+    try {
+      await expect(isLibraryDirectory('escape')).resolves.toBe(false)
+    } finally {
+      env.ROM_LIBRARY_ROOT = originalRoot
+      await rm(root, { recursive: true, force: true })
+      await rm(outside, { recursive: true, force: true })
     }
   })
 })

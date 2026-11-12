@@ -4,15 +4,17 @@ import { validate } from '../middleware/validate.middleware.js'
 import {
   importDatFile,
   getDatCatalog,
+  listPlatformsCatalog,
   deleteDatFile,
 } from '../service/dat-import.service.js'
 
+// A bare file name only: the service resolves it inside dataset/dat
 const importBodySchema = z.object({
-  fileName: z.string().min(1, 'Le nom du fichier est requis'),
+  fileName: z.string().min(1, 'File name is required'),
 })
 
 const idParamsSchema = z.object({
-  id: z.uuid('ID invalide'),
+  id: z.uuid('Invalid ID'),
 })
 
 export const datRouter = Router()
@@ -23,6 +25,7 @@ datRouter.get('/dat', async (_req, res) => {
   res.json({ data: datFiles })
 })
 
+// TODO: Add Swagger documentation with swagger-jsdoc package
 datRouter.post(
   '/dat/import',
   validate({ body: importBodySchema }),
@@ -33,6 +36,7 @@ datRouter.post(
   },
 )
 
+// TODO: Add Swagger documentation with swagger-jsdoc package
 datRouter.delete(
   '/dat/:id',
   validate({ params: idParamsSchema }),
@@ -42,3 +46,14 @@ datRouter.delete(
     res.status(204).send()
   },
 )
+// TODO: Add Swagger documentation with swagger-jsdoc package
+datRouter.get('/platforms', async (_req, res, next) => {
+  try {
+    const platforms = await listPlatformsCatalog()
+    res
+      .status(200)
+      .json(platforms.map((p) => ({ id: p.id, slug: p.slug, name: p.name })))
+  } catch (err) {
+    next(err)
+  }
+})

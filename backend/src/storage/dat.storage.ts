@@ -30,12 +30,20 @@ export interface DatEntryInput {
   categories: string[]
   serial: string | undefined
   romName: string
+  normalizedName: string
   sizeBytes: bigint
   crc: string | undefined
   md5: string | undefined
   sha1: string | undefined
   sha256: string | undefined
   status: string | undefined
+}
+
+// Criteria to look for catalog entries similar to a scanned file
+export interface CandidateSearch {
+  normalizedName: string
+  extension: string // dot included, lowercase
+  platformId: string | null
 }
 
 // Structured input to create a platform
@@ -72,6 +80,14 @@ export async function findPlatformBySlug(
   return deps.prisma.platform.findUnique({
     where: { slug },
   })
+}
+
+/**
+ * Lists every platform, so a scan can map a detected slug to its id
+ * @param {DatStorageDeps} deps - Prisma Client as a dependency
+ */
+export async function listPlatforms(deps: DatStorageDeps): Promise<Platform[]> {
+  return deps.prisma.platform.findMany({ orderBy: { name: 'asc' } })
 }
 
 /**
@@ -154,16 +170,24 @@ export async function findEntryByMd5(
 }
 
 /**
- * Matches normalized ROM names (case-insensitive) when no SHA-1 or MD5 work
+ * Matches a normalized title (see title-normalizer.service.ts) when no SHA-1 or
+ * MD5 work, restricted to ROMs with the same extension (i.e. the same platform)
  * @param {DatStorageDeps} deps - Prisma Client as a dependency
- * @param {string} romName - ROM name
+ * @param {string} normalizedName - `baseTitle` of the scanned file name
+ * @param {string} extension - Extension of the scanned file, dot included
+ * @returns at most two entries: enough for the caller to detect an ambiguity
  */
 export async function findEntriesByNormalizedName(
   deps: DatStorageDeps,
-  romName: string,
+  normalizedName: string,
+  extension: string,
 ): Promise<DatEntry[]> {
   return deps.prisma.datEntry.findMany({
-    where: { romName: { equals: romName, mode: 'insensitive' } },
+    where: {
+      normalizedName,
+      romName: { endsWith: extension, mode: 'insensitive' },
+    },
+    take: 2,
   })
 }
 
@@ -215,5 +239,41 @@ export async function deleteDatFile(
         id,
       },
     })
+  })
+}
+
+/**
+ * Finds catalog entries sharing the longest words of a normalized title, for
+ * the same extension (and platform when known). Real names give the model
+ * something to anchor on, which curbs invented titles.
+ * @param {DatStorageDeps} deps - Prisma Client as a dependency
+ * @param {CandidateSearch} search - Normalized title, extension and optional platform
+ * @param {number} limit - Maximum number of candidates returned
+ */
+export async function findCandidateEntries(
+  deps: DatStorageDeps,
+  search: CandidateSearch,
+  limit: number,
+): Promise<{ gameName: string }[]> {
+  // Short words ("of", "the") match almost everything and add no signal
+  const words = search.normalizedName
+    .split(/\s+/)
+    .filter((word) => word.length >= 3)
+    .sort((a, b) => b.length - a.length)
+    .slice(0, 2)
+  if (words.length === 0) return []
+
+  return deps.prisma.datEntry.findMany({
+    where: {
+      AND: words.map((word) => ({
+        normalizedName: { contains: word, mode: 'insensitive' },
+      })),
+      romName: { endsWith: search.extension, mode: 'insensitive' },
+      ...(search.platformId
+        ? { datFile: { platformId: search.platformId } }
+        : {}),
+    },
+    select: { gameName: true },
+    take: limit,
   })
 }

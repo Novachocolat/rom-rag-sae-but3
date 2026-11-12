@@ -1,8 +1,16 @@
 import { Link, Outlet, useNavigate } from 'react-router'
 import { useMe } from '@/app/hooks/auth/useMe.ts'
-import { LayoutGrid, LogOut, Settings } from 'lucide-react'
+import {
+  LayoutGrid,
+  LogOut,
+  Settings,
+  ScanLine,
+  Layers,
+  ListChecks,
+} from 'lucide-react'
 import { useLogout } from '@/app/hooks/auth/useLogout'
 import { Button } from '@/app/components/ui/button'
+import { OllamaStatus } from '@/app/components/ai/OllamaStatus'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,15 +20,17 @@ import {
 
 // Declares navigation items
 const NAV_ITEMS = [
-  { to: '/', label: 'Bibliothèque', icon: LayoutGrid },
-  { to: '/settings', label: 'Paramètres', icon: Settings },
+  { to: '/', label: 'Library', icon: LayoutGrid },
+  { to: '/collections', label: 'Collections', icon: Layers },
+  { to: '/review', label: 'Review', icon: ListChecks },
+  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/scan', label: 'Scan', icon: ScanLine },
 ]
 
 export function AppLayout() {
-  const { data: user } = useMe()
+  const { data: user } = useMe() // Gets user's session
   const logout = useLogout()
   const navigate = useNavigate()
-  const isOllamaUp = false // TODO: To be replaced with an actual Ollama status checking
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
@@ -47,15 +57,7 @@ export function AppLayout() {
       <div className="flex-1 flex flex-col">
         {/* Header */}
         <header className="h-16 border-b border-border bg-card px-8 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-medium">
-            <span>Statut d'Ollama :</span>
-            <span
-              className={`inline-flex h-2.5 w-2.5 rounded-full ${isOllamaUp ? 'bg-green-500' : 'bg-red-500'}`}
-            />
-            <span className="text-xs text-muted-foreground">
-              {isOllamaUp ? 'Disponible' : 'Indisponible'}
-            </span>
-          </div>
+          <OllamaStatus />
 
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -63,7 +65,7 @@ export function AppLayout() {
                 <Button variant="ghost" className="text-sm font-medium" />
               }
             >
-              {user ? (user.displayName ?? user.email) : 'Invité'}
+              {user ? (user.displayName ?? user.email) : 'Guest'}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem
@@ -74,7 +76,7 @@ export function AppLayout() {
                 }}
               >
                 <LogOut className="mr-2 h-4 w-4" />
-                Se déconnecter
+                Logout
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

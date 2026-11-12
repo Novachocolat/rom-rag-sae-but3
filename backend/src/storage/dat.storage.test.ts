@@ -6,8 +6,10 @@ import {
   findEntryBySha1,
   findEntryByMd5,
   findEntriesByNormalizedName,
+  findCandidateEntries,
   createPlatform,
   findPlatformBySlug,
+  listPlatforms,
   findDatFileByContentSha1,
   listDatFiles,
   deleteDatFile,
@@ -31,6 +33,7 @@ function createPrismaMock() {
     },
     platform: {
       findUnique: vi.fn(),
+      findMany: vi.fn(),
       create: vi.fn(),
     },
     $transaction: vi.fn(),
@@ -48,6 +51,7 @@ function buildEntry(overrides: Partial<DatEntryInput> = {}): DatEntryInput {
     categories: ['Games'],
     serial: undefined,
     romName: 'Game.sfc',
+    normalizedName: 'game',
     sizeBytes: 1024n,
     crc: 'aaaaaaaa',
     md5: undefined,
@@ -141,22 +145,18 @@ describe('findEntryByMd5', () => {
 })
 
 describe('findEntriesByNormalizedName', () => {
-  it('must query case-insensitively on the exact rom name', async () => {
+  it('must query the normalized name, restricted to the same extension', async () => {
     const prisma = createPrismaMock()
     vi.mocked(prisma.datEntry.findMany).mockResolvedValue([])
 
-    await findEntriesByNormalizedName(
-      { prisma },
-      'Super Mario Kart (Europe).sfc',
-    )
+    await findEntriesByNormalizedName({ prisma }, 'super mario kart', '.sfc')
 
     expect(prisma.datEntry.findMany).toHaveBeenCalledWith({
       where: {
-        romName: {
-          equals: 'Super Mario Kart (Europe).sfc',
-          mode: 'insensitive',
-        },
+        normalizedName: 'super mario kart',
+        romName: { endsWith: '.sfc', mode: 'insensitive' },
       },
+      take: 2,
     })
   })
 })
@@ -188,6 +188,19 @@ describe('findPlatformBySlug', () => {
 
     expect(prisma.platform.findUnique).toHaveBeenCalledWith({
       where: { slug: 'nintendo-game-boy' },
+    })
+  })
+})
+
+describe('listPlatforms', () => {
+  it('must list every platform sorted by name', async () => {
+    const prisma = createPrismaMock()
+    vi.mocked(prisma.platform.findMany).mockResolvedValue([])
+
+    await listPlatforms({ prisma })
+
+    expect(prisma.platform.findMany).toHaveBeenCalledWith({
+      orderBy: { name: 'asc' },
     })
   })
 })
@@ -240,5 +253,65 @@ describe('deleteDatFile', () => {
       where: { datFileId: 'dat-1' },
     })
     expect(tx.datFile.delete).toHaveBeenCalledWith({ where: { id: 'dat-1' } })
+  })
+})
+
+// Tests for findCandidateEntries, which feeds the AI with plausible catalog names
+describe('findCandidateEntries', () => {
+  it('matches on the two longest words of the normalized title, same extension', async () => {
+    const prisma = createPrismaMock()
+    vi.mocked(prisma.datEntry.findMany).mockResolvedValue([])
+
+    await findCandidateEntries(
+      { prisma },
+      {
+        normalizedName: 'super mario land',
+        extension: '.gb',
+        platformId: null,
+      },
+      5,
+    )
+
+    expect(prisma.datEntry.findMany).toHaveBeenCalledWith({
+      where: {
+        AND: [
+          { normalizedName: { contains: 'super', mode: 'insensitive' } },
+          { normalizedName: { contains: 'mario', mode: 'insensitive' } },
+        ],
+        romName: { endsWith: '.gb', mode: 'insensitive' },
+      },
+      select: { gameName: true },
+      take: 5,
+    })
+  })
+
+  it('restricts the search to the platform when it is known', async () => {
+    const prisma = createPrismaMock()
+    vi.mocked(prisma.datEntry.findMany).mockResolvedValue([])
+
+    await findCandidateEntries(
+      { prisma },
+      { normalizedName: 'sonic', extension: '.md', platformId: 'plat-1' },
+      5,
+    )
+
+    expect(prisma.datEntry.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ datFile: { platformId: 'plat-1' } }),
+      }),
+    )
+  })
+
+  it('ignores words shorter than three letters', async () => {
+    const prisma = createPrismaMock()
+
+    const result = await findCandidateEntries(
+      { prisma },
+      { normalizedName: 'of a to', extension: '.nes', platformId: null },
+      5,
+    )
+
+    expect(result).toEqual([])
+    expect(prisma.datEntry.findMany).not.toHaveBeenCalled()
   })
 })

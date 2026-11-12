@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/lib/api-client.ts'
-import type { SignupInput } from '@repo/shared/schemas'
+import type { SignupInput } from '@repo/shared/types'
 
 // Hook to call POST /auth/signup to sign up a new account
 export function useSignup() {

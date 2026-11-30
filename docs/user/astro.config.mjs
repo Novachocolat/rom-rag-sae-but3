@@ -34,23 +34,68 @@ export default defineConfig({
       ],
       sidebar: [
         {
-          label: 'À propos',
+          label: 'Prise en main',
           items: [
             { label: 'Découvrir ROM RAG', slug: 'guides/decouvrir-rom-rag' },
             { label: 'Premiers pas', slug: 'guides/premiers-pas' },
+            {
+              label: 'Où placer mes ROMs ?',
+              slug: 'guides/ou-placer-mes-roms',
+            },
             {
               label: 'Importer les catalogues',
               slug: 'guides/importer-les-catalogues',
             },
             {
-              label: "Utiliser l'application",
+              label: 'Compte et connexion',
+              slug: 'guides/compte-et-connexion',
+            },
+          ],
+        },
+        {
+          label: 'Utiliser',
+          items: [
+            {
+              label: "Vue d'ensemble",
               slug: 'guides/utiliser-l-application',
+            },
+            {
+              label: 'Analyser un dossier',
+              slug: 'guides/analyser-un-dossier',
+            },
+            {
+              label: 'Parcourir la bibliothèque',
+              slug: 'guides/parcourir-la-bibliotheque',
+            },
+            { label: "La fiche d'un jeu", slug: 'guides/fiche-d-un-jeu' },
+            { label: 'Les collections', slug: 'guides/collections' },
+            {
+              label: 'Valider les propositions',
+              slug: 'guides/valider-les-propositions',
+            },
+          ],
+        },
+        {
+          label: 'Comprendre',
+          items: [
+            { label: "L'IA dans ROM RAG", slug: 'guides/l-ia-dans-rom-rag' },
+            {
+              label: 'Le jeu de démonstration',
+              slug: 'guides/jeu-de-demonstration',
             },
           ],
         },
         {
           label: 'Référence',
-          items: [{ autogenerate: { directory: 'reference' } }],
+          items: [
+            {
+              label: 'Statuts et confiance',
+              slug: 'reference/statuts-et-confiance',
+            },
+            { label: 'Glossaire', slug: 'reference/glossaire' },
+            { label: 'Dépannage', slug: 'reference/depannage' },
+            { label: 'Mentions légales', slug: 'reference/mentions-legales' },
+          ],
         },
       ],
       editLink: {

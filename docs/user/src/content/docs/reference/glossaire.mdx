@@ -1,0 +1,129 @@
+---
+title: Glossaire
+description:
+  Les mots employés dans ROM RAG et dans ce manuel, expliqués simplement.
+---
+
+Les termes sont classés par ordre alphabétique.
+
+### Analyse
+
+En anglais _scan_. L'étape où ROM RAG parcourt un dossier et ses sous-dossiers,
+calcule l'[empreinte](#empreinte) de chaque fichier et la compare aux
+[catalogues](#catalogue). Voir
+[Analyser un dossier](../../guides/analyser-un-dossier/).
+
+### Analyse rapide (ou incrémentale)
+
+Une [analyse](#analyse) qui ne traite que les fichiers **nouveaux** ou
+**modifiés** depuis leur dernière analyse, et saute tous les autres. C'est le
+réglage par défaut (case **Only new or modified files**). Son contraire est
+l'**analyse complète**, qui traite tous les fichiers.
+
+### Catalogue
+
+Une liste de référence qui recense **tous les jeux connus d'une console**, avec
+l'[empreinte](#empreinte) exacte de chacun. ROM RAG utilise les catalogues du
+projet [No-Intro](#no-intro). Ce sont des fichiers à l'extension `.dat`, c'est
+pourquoi l'application parle souvent de **DAT**.
+
+### Collection
+
+Un groupe de fichiers qui correspondent **au même jeu**, par exemple ses
+versions française et américaine. Chaque fichier d'une collection en est une
+[variante](#variante). Voir [Les collections](../../guides/collections/).
+
+### Confiance
+
+Un score entre 0 et 1 qui indique à quel point une identification est sûre. Voir
+[Statuts et confiance](../statuts-et-confiance/#les-niveaux-de-confiance).
+
+### Copie exacte
+
+Voir [Doublon](#doublon).
+
+### Doublon
+
+Deux fichiers **parfaitement identiques**, avec la même [empreinte](#empreinte),
+même s'ils portent des noms différents. Dans une collection, un doublon ne
+compte qu'une fois.
+
+### Dossier de ROMs
+
+Le seul dossier de votre ordinateur que ROM RAG peut lire, en lecture seule :
+`dataset/roms` par défaut, ou celui indiqué par `ROM_HOST_DIR` dans le fichier
+`.env`. Voir [Où placer mes ROMs ?](../../guides/ou-placer-mes-roms/).
+
+### Dump
+
+Le mot anglais pour la **copie** d'une cartouche de jeu en fichier. Un « bon
+dump » est une copie fidèle ; un « mauvais dump » contient des erreurs (fichier
+coupé, cartouche lue deux fois…). Le champ **Dump status** d'une fiche indique
+la qualité de la copie selon le catalogue.
+
+### Empreinte
+
+En anglais _hash_ ou _fingerprint_. Un code calculé à partir du **contenu** d'un
+fichier, comme une **empreinte digitale** : deux fichiers identiques ont
+toujours la même, et la moindre différence d'un seul octet la change
+complètement. Elle ne dépend **pas** du nom du fichier. ROM RAG en calcule
+plusieurs sortes (SHA-1, MD5, CRC32), qui jouent toutes le même rôle.
+
+### En-tête
+
+En anglais _header_. Quelques octets placés **au début** de certains fichiers
+(NES, certains Super Nintendo), qui décrivent la cartouche ou ont été ajoutés
+par l'appareil de copie, mais qui **ne font pas partie du jeu**. Les catalogues
+ne recensent que le jeu lui-même : ROM RAG met donc l'en-tête de côté avant de
+comparer, d'où les badges **DAT (data …)**.
+
+### IA (intelligence artificielle)
+
+Dans ROM RAG, un programme capable de lire les indices disponibles sur un
+fichier (son nom, sa taille, sa console…) et d'en déduire une **hypothèse**,
+sous forme de [proposition](#proposition). Voir
+[L'IA dans ROM RAG](../../guides/l-ia-dans-rom-rag/).
+
+### Jeu parent et clone
+
+Dans un catalogue, un jeu sorti en plusieurs versions a une version « **parent**
+» (souvent l'originale) et des « **clones** » (les traductions, les autres
+régions, les révisions). Par exemple, _Pokémon Rouge_ (France) est un clone de
+_Pokémon Red_ (États-Unis). ROM RAG s'en sert pour créer des
+[collections](#collection) sans IA.
+
+### Modèle
+
+Le « cerveau » de l'[IA](#ia-intelligence-artificielle) : le programme entraîné
+qui produit les réponses. ROM RAG utilise deux modèles : l'un rédige les
+propositions, l'autre mesure la ressemblance entre les jeux. Leur nom est
+affiché dans **Settings** et sous chaque proposition.
+
+### No-Intro
+
+Un projet communautaire qui publie les [catalogues](#catalogue) de référence des
+jeux vidéo rétro, en recensant uniquement des copies fidèles des cartouches
+originales : [datomatic.no-intro.org](https://datomatic.no-intro.org/).
+
+### Ollama
+
+Le logiciel qui fait tourner les [modèles](#modèle) d'IA, sur un serveur séparé.
+Le voyant **Ollama status**, en haut de l'écran, indique s'il est joignable.
+
+### Proposition
+
+Une réponse de l'[IA](#ia-intelligence-artificielle) : une identification de jeu
+ou un regroupement en collection. Une proposition n'est **jamais appliquée sans
+votre accord**. Voir
+[Valider les propositions](../../guides/valider-les-propositions/).
+
+### ROM
+
+Pour _Read-Only Memory_ (mémoire morte). Par extension, le **fichier** qui
+contient la copie d'une cartouche de jeu vidéo, par exemple `Tetris.gb`.
+
+### Variante
+
+Un des fichiers d'une [collection](#collection) : une version particulière du
+jeu (une région, une langue, une révision). Le libellé **Variant** la décrit,
+par exemple « France ».

@@ -1,0 +1,79 @@
+---
+title: Statuts et confiance
+description:
+  Chaque badge de l'application traduit et expliqué, avec son degré de
+  fiabilité, et les niveaux de la jauge de confiance.
+---
+
+import { Aside, Badge } from '@astrojs/starlight/components'
+
+Chaque jeu porte un **badge de source**, qui dit **comment** il a été identifié,
+et une **jauge de confiance**. Cette page traduit les libellés affichés en
+anglais dans l'application.
+
+## Les badges de source
+
+Du plus fiable au moins fiable :
+
+| Badge affiché                                      | Code du filtre   | Ce que ça veut dire                                                                                                                                                   | Fiable ?                                     | Confiance               |
+| -------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ----------------------- |
+| <Badge text="DAT (SHA1)" variant="success" />      | `DAT_SHA1`       | **Correspondance exacte.** L'empreinte SHA-1 du fichier entier figure dans un catalogue : c'est une copie connue, identique au bit près.                              | <Badge text="Certain" variant="success" />   | 1,00                    |
+| <Badge text="DAT (MD5)" variant="success" />       | `DAT_MD5`        | **Correspondance exacte**, avec l'empreinte MD5 au lieu de SHA-1.                                                                                                     | <Badge text="Certain" variant="success" />   | 0,99                    |
+| <Badge text="DAT (data SHA1)" variant="success" /> | `DAT_SHA1_DATA`  | **Correspondance des données.** Le fichier entier n'est dans aucun catalogue, mais le jeu, lui, y est : une fois l'en-tête mis de côté, l'empreinte SHA-1 correspond. | <Badge text="Fiable" variant="success" />    | 0,97                    |
+| <Badge text="DAT (data MD5)" variant="success" />  | `DAT_MD5_DATA`   | **Correspondance des données**, avec l'empreinte MD5.                                                                                                                 | <Badge text="Fiable" variant="success" />    | 0,96                    |
+| <Badge text="DAT (name)" variant="success" />      | `DAT_NAME`       | **Correspondance du nom.** Aucune empreinte ne correspond : seul le nom du fichier, une fois nettoyé, correspond à un jeu du catalogue.                               | <Badge text="Probable" variant="caution" />  | 0,80                    |
+| <Badge text="Confirmed" variant="note" />          | `USER_CONFIRMED` | **Confirmé par vous.** Vous avez accepté une proposition de l'IA. Aucun catalogue ne l'a vérifiée.                                                                    | <Badge text="Selon vous" variant="note" />   | celle de la proposition |
+| <Badge text="Suggested by AI" variant="caution" /> | `AI_PROPOSED`    | **Proposition de l'IA**, qui n'a été vérifiée par aucun catalogue.                                                                                                    | <Badge text="Hypothèse" variant="caution" /> | celle donnée par l'IA   |
+| <Badge text="Unidentified" variant="default" />    | `UNIDENTIFIED`   | **Non identifié.** Aucun catalogue ne connaît ce fichier, ni par son empreinte, ni par son nom.                                                                       | —                                            | aucune (`—`)            |
+
+<Aside type="tip" title="La règle à retenir">
+  Les badges **verts** viennent des catalogues : ils sont vérifiés. Le badge
+  **bleu** (**Confirmed**) reflète votre décision. Le badge **orange** n'est
+  qu'une hypothèse. Le badge **gris** invite à demander l'aide de l'IA.
+</Aside>
+
+Le badge **DAT (data …)** affiche une bulle d'aide au survol : « Reliable, but
+the file header differs from the DAT » (fiable, mais l'en-tête du fichier
+diffère du catalogue). La notion d'en-tête est expliquée dans le
+[glossaire](../glossaire/#en-tête).
+
+## Les niveaux de confiance
+
+La jauge affiche une barre colorée, un niveau et le score exact, entre 0 et 1.
+Le score exact s'affiche aussi au survol.
+
+| Niveau affiché | Score                  | Couleur |
+| -------------- | ---------------------- | ------- |
+| **Low**        | moins de 0,5           | Rouge   |
+| **Medium**     | de 0,5 à 0,75 (inclus) | Orange  |
+| **High**       | plus de 0,75           | Vert    |
+
+Un tiret `—` à la place de la jauge signifie qu'il n'y a pas de score : c'est le
+cas des jeux non identifiés.
+
+<Aside type="caution">
+  Pour une identification par catalogue, le score reflète la **méthode
+  utilisée** (voir la colonne « Confiance » ci-dessus). Pour une proposition de
+  l'IA, c'est l'**estimation de l'IA elle-même**, qui peut se tromper : voir
+  [L'IA dans ROM
+  RAG](../../guides/l-ia-dans-rom-rag/#ce-que-veut-dire-la-confiance).
+</Aside>
+
+## Les états d'une proposition de l'IA
+
+Affichés sur chaque carte de proposition :
+
+| Badge affiché               | Traduction                   | Signification                                                                                 |
+| --------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------- |
+| **Awaiting your review**    | En attente de votre décision | Rien n'est appliqué au jeu tant que vous ne l'acceptez pas.                                   |
+| **Accepted by you**         | Acceptée                     | Ses informations ont été recopiées sur la fiche du jeu.                                       |
+| **Rejected by you**         | Refusée                      | Elle n'a jamais été appliquée.                                                                |
+| **Discarded automatically** | Écartée automatiquement      | Confiance trop basse, ou contrôles de cohérence échoués : elle ne vous a jamais été proposée. |
+
+## Les sources d'une collection
+
+| Badge       | Signification                                              |
+| ----------- | ---------------------------------------------------------- |
+| **Catalog** | Regroupement certain, fait grâce aux catalogues, sans IA.  |
+| **AI**      | Regroupement proposé par l'IA, avec sa jauge de confiance. |
+| **Manual**  | Regroupement créé à la main.                               |

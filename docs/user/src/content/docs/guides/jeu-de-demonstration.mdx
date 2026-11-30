@@ -1,0 +1,128 @@
+---
+title: Le jeu de démonstration
+description:
+  Les ROMs fournies avec ROM RAG, d'où elles viennent, ce que chacune permet
+  d'observer et ce que vous devriez voir.
+---
+
+import { Aside, FileTree, LinkCard, Steps } from '@astrojs/starlight/components'
+
+Pour essayer **ROM RAG** sans rien installer de plus, le projet est livré avec
+un **jeu de démonstration** : 37 fichiers, rangés dans `dataset/roms`, choisis
+pour montrer chaque fonctionnalité de l'application.
+
+## D'où viennent ces ROMs ?
+
+- Elles ont été copiées depuis des **cartouches achetées légalement** et
+  appartenant à l'université.
+- Une exception : `tobudx.gb` (_Tobu Tobu Girl Deluxe_) est un **jeu amateur**
+  (_homebrew_), distribué gratuitement par ses auteurs sur
+  [itch.io](https://tangramgames.itch.io/tobu-tobu-girl-deluxe).
+- Les fichiers des dossiers `unknown`, `broken` et `duplicates` ont été
+  fabriqués **à partir de ces mêmes cartouches** (copies, fichiers raccourcis,
+  etc.).
+
+## Ce que contient chaque dossier
+
+<FileTree>
+
+- dataset/roms
+  - gb Game Boy
+    - duplicates une copie exacte de Tetris
+  - gbc Game Boy Color
+    - unknown une cartouche mal copiée
+  - gba Game Boy Advance
+    - unknown un fichier raccourci
+  - megadrive Mega Drive
+  - nes NES
+    - broken un fichier vide
+  - snes Super Nintendo
+    - broken un fichier incomplet
+
+</FileTree>
+
+| Fichiers                                                         | Ce qu'ils permettent d'observer                                                                                           |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Les jeux des dossiers `gb`, `gbc`, `gba`, `megadrive` et `snes`  | Une **identification certaine** : leur empreinte figure telle quelle dans un catalogue.                                   |
+| Les 5 jeux de `nes` et `snes/Super_Mario_Kart.sfc`               | Une identification **en mettant l'en-tête de côté** : le début du fichier diffère du catalogue, mais pas le jeu lui-même. |
+| `gb/duplicates/Tetris_(copy).gb`                                 | Un **doublon** : la copie exacte de `gb/Tetris.gb`.                                                                       |
+| `nes/broken/Empty.nes`                                           | Un fichier **vide**, pour vérifier que l'analyse ne plante pas.                                                           |
+| `snes/broken/F-Zero_(truncated).sfc`                             | Un fichier **incomplet** (seulement son début), même vérification.                                                        |
+| `gb/Pokemon_-_Red_Version.gb` et `gb/Pokemon_-_Version_Rouge.gb` | Un **regroupement sans IA** : le catalogue indique que la version française est un « clone » de l'américaine.             |
+| `gba/unknown/WarioLand4_(trimmed).gba`                           | Un jeu **inconnu des catalogues** (sa fin a été coupée), à faire identifier par l'IA.                                     |
+| `gbc/unknown/Zelda_OoA_(overdump).gbc`                           | Un jeu **inconnu des catalogues** (la cartouche a été lue deux fois), à faire identifier par l'IA.                        |
+| `gb/tobudx.gb`                                                   | Un jeu amateur, absent de tout catalogue.                                                                                 |
+
+## Les deux pièges à connaître
+
+<Aside type="caution" title="Rouge, Bleue et Jaune ne sont pas le même jeu">
+  Les trois Pokémon français de la Game Boy (_Rouge_, _Bleue_ et _Jaune_) se
+  ressemblent beaucoup, mais ce sont **trois jeux différents**, chacun avec sa
+  propre fiche dans le catalogue. ROM RAG ne doit **pas** les réunir dans une
+  même collection. En revanche, _Pokémon Rouge_ et _Pokémon Red_ sont bien le
+  même jeu, en deux langues.
+</Aside>
+
+<Aside type="caution" title="Renommer un fichier ne le rend pas inconnu">
+  ROM RAG reconnaît un jeu par son **contenu** (son empreinte), pas par son nom.
+  Renommer `Tetris.gb` en `mon_jeu.gb` ne change rien : il sera toujours reconnu
+  comme _Tetris_. Pour qu'un fichier soit vraiment inconnu, il faut que son
+  contenu soit différent de tous les catalogues **et** que son nom ne ressemble
+  à aucun jeu connu.
+</Aside>
+
+## Essayer la démonstration
+
+<Steps>
+
+1. Connectez-vous avec le compte de démonstration (voir
+   [Compte et connexion](../compte-et-connexion/)).
+2. Dans **Scan**, restez à la racine `/`, **décochez** la case **Only new or
+   modified files** et cliquez sur **Start**. Une analyse complète garantit les
+   chiffres du tableau ci-dessous, même si le dossier a déjà été analysé.
+3. Ouvrez **Library** et comparez avec le tableau ci-dessous.
+4. Ouvrez **Collections** et cliquez sur **Detect collections**.
+5. Ouvrez la fiche de `WarioLand4_(trimmed).gba` et cliquez sur **Identify with
+   AI** (l'IA doit être disponible).
+
+</Steps>
+
+## Ce que vous devriez voir
+
+| Où regarder                         | Résultat attendu                                                                                                      |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Fin de l'analyse                    | **37 / 37 files**, avec **32 identified**.                                                                            |
+| **Library**, badges verts           | 32 jeux reconnus par un catalogue, dont 6 avec le badge **DAT (data SHA1)** (les 5 NES et _Super Mario Kart_).        |
+| **Library**, badges gris            | Les jeux inconnus : les deux fichiers des dossiers `unknown`, `tobudx.gb` et les deux fichiers des dossiers `broken`. |
+| **Library**, sous le tableau        | `1 / 2 · 37 ROMs` : 37 jeux, répartis sur 2 pages.                                                                    |
+| **Library**, _Tetris_               | Deux lignes : l'original et sa copie, tous deux reconnus.                                                             |
+| **Collections**                     | _Pokémon Red_ et _Pokémon Rouge_ réunis dans une collection **Catalog**, sans IA.                                     |
+| **Collections**                     | Aucune collection réunissant _Rouge_, _Bleue_ et _Jaune_.                                                             |
+| Fiche de `WarioLand4_(trimmed).gba` | Une proposition de l'IA, qui devrait reconnaître _Wario Land 4_, à valider ou refuser.                                |
+
+<Aside type="tip" title="Vérifier ligne par ligne">
+  Pour vérifier chaque ligne du tableau sans parcourir les deux pages, utilisez
+  le filtre **Any source** (par exemple `UNIDENTIFIED` pour les badges gris) ou
+  la recherche **Find…** (par exemple `tetris`).
+</Aside>
+
+<Aside type="caution" title="Si vous avez choisi votre propre dossier">
+  Ces résultats ne valent que pour le dossier par défaut, `dataset/roms`. Si
+  vous avez changé `ROM_HOST_DIR` (voir [Où placer mes ROMs
+  ?](../ou-placer-mes-roms/#utiliser-votre-propre-dossier)), les jeux de
+  démonstration ne sont plus visibles.
+</Aside>
+
+<Aside type="note">
+  La réponse de l'IA peut varier d'un modèle à l'autre, et sa proposition peut
+  être écartée automatiquement si elle n'est pas assez sûre d'elle. C'est un
+  comportement normal (voir [L'IA dans ROM RAG](../l-ia-dans-rom-rag/)).
+</Aside>
+
+## Et ensuite ?
+
+<LinkCard
+  title="Où placer mes ROMs ?"
+  description="Passez à vos propres jeux."
+  href="../ou-placer-mes-roms/"
+/>

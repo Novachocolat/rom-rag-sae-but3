@@ -1,0 +1,137 @@
+---
+title: Où placer mes ROMs ?
+description:
+  Le dossier que ROM RAG analyse, comment choisir le vôtre, les consoles prises
+  en charge et la garantie que vos fichiers ne sont jamais modifiés.
+---
+
+import { Aside, FileTree, LinkCard, Steps } from '@astrojs/starlight/components'
+
+**ROM RAG** ne fouille pas tout votre ordinateur : il ne voit **qu'un seul
+dossier**, appelé ici le **dossier de ROMs**. Tout ce que vous voulez faire
+analyser doit se trouver dedans, directement ou dans des sous-dossiers.
+
+Deux possibilités :
+
+- **garder le dossier par défaut**, `dataset/roms`, fourni avec le projet et qui
+  contient déjà le [jeu de démonstration](../jeu-de-demonstration/) ;
+- **choisir votre propre dossier**, n'importe où sur votre ordinateur (voir
+  [plus bas](#utiliser-votre-propre-dossier)).
+
+## Vos fichiers ne sont jamais modifiés
+
+<Aside type="tip" title="Lecture seule">
+  L'application accède au dossier de ROMs en **lecture seule** : elle peut lire
+  vos fichiers, mais elle est techniquement incapable de les **modifier,
+  renommer, déplacer ou supprimer**. Valider ou refuser une proposition ne
+  change que les informations affichées dans ROM RAG, jamais vos fichiers.
+</Aside>
+
+## Le dossier par défaut
+
+<FileTree>
+
+- rom-rag-sae-but3
+  - dataset
+    - roms **le dossier analysé par défaut**
+      - gb
+        - Tetris.gb
+        - …
+      - snes
+        - …
+      - mes-jeux vos propres sous-dossiers sont acceptés
+        - …
+
+</FileTree>
+
+Pour ajouter des jeux :
+
+1. Copiez vos fichiers dans `dataset/roms`, de préférence dans un sous-dossier
+   par console (par exemple `dataset/roms/gba`). Les sous-dossiers peuvent
+   eux-mêmes contenir d'autres sous-dossiers.
+2. Inutile de redémarrer l'application : les nouveaux fichiers sont visibles
+   tout de suite.
+3. Lancez une nouvelle analyse (voir
+   [Analyser un dossier](../analyser-un-dossier/)).
+
+## Utiliser votre propre dossier
+
+Si vos jeux sont déjà rangés ailleurs, par exemple sur un disque externe,
+inutile de les copier : indiquez simplement leur dossier à ROM RAG.
+
+<Steps>
+
+1. **Arrêtez l'application** (voir
+   [Premiers pas](../premiers-pas/#arrêter-lapplication-proprement)).
+
+2. **Ouvrez le fichier `.env`**, à la racine du projet, avec un éditeur de texte
+   (Bloc-notes, TextEdit…).
+
+3. **Modifiez la ligne `ROM_HOST_DIR`** en y mettant le chemin de votre dossier
+   :
+
+   ```ini title=".env"
+   ROM_HOST_DIR=D:/Jeux/ROMs
+   ```
+
+   <Aside type="caution" title="Sous Windows aussi, des barres obliques /">
+     Écrivez `D:/Jeux/ROMs` et **non** `D:\Jeux\ROMs`. Évitez aussi d'ajouter
+     des guillemets autour du chemin.
+   </Aside>
+
+   Pour revenir au dossier par défaut, remettez `ROM_HOST_DIR=./dataset/roms`.
+
+4. **Relancez l'application** avec `npm run docker:dev`.
+
+5. **Lancez une analyse** depuis la page **Scan** : la racine `/` correspond
+   désormais à votre dossier.
+
+</Steps>
+
+<Aside type="note" title="Ne touchez pas à ROM_LIBRARY_ROOT">
+  Le fichier `.env` contient aussi une ligne `ROM_LIBRARY_ROOT=/roms`. Elle
+  désigne le dossier **vu de l'intérieur** de l'application et doit rester telle
+  quelle : seule `ROM_HOST_DIR` est à modifier.
+</Aside>
+
+<Aside type="caution" title="Les jeux de l'ancien dossier restent affichés">
+  Changer de dossier, ou supprimer un fichier, ne retire pas les jeux déjà
+  analysés de votre bibliothèque : ils y restent tant que la base n'est pas
+  remise à zéro (voir [Dépannage](../../reference/depannage/#repartir-de-zéro)).
+</Aside>
+
+<Aside
+  type="caution"
+  title="Uniquement des ROMs que vous avez le droit d'utiliser"
+>
+  N'analysez que des copies de jeux que vous possédez légalement. Voir les
+  [mentions légales](../../reference/mentions-legales/).
+</Aside>
+
+## Consoles et formats pris en charge
+
+| Console                             | Extensions de fichier |
+| ----------------------------------- | --------------------- |
+| Game Boy                            | `.gb`                 |
+| Game Boy Color                      | `.gbc`                |
+| Game Boy Advance                    | `.gba`                |
+| NES (Nintendo Entertainment System) | `.nes`                |
+| Super Nintendo (SNES)               | `.sfc`, `.smc`        |
+| Mega Drive (Genesis)                | `.md`, `.bin`, `.gen` |
+
+Les autres fichiers sont **ignorés** pendant l'analyse, sans erreur : archives
+`.zip`, images, documents, jeux d'autres consoles, etc. Pensez à **décompresser
+vos archives** avant de les placer dans le dossier.
+
+Sont aussi ignorés :
+
+- les fichiers et dossiers dont le nom commence par un point (`.cache`, …) ;
+- les raccourcis (liens symboliques), pour éviter de tourner en rond.
+
+## Et ensuite ?
+
+<LinkCard
+  title="Analyser un dossier"
+  description="Lancez l'analyse de vos ROMs et suivez sa progression."
+  href="../analyser-un-dossier/"
+/>

@@ -1,0 +1,92 @@
+---
+title: Compte et connexion
+description:
+  Créer un compte, se connecter, utiliser le compte de démonstration et se
+  déconnecter.
+---
+
+import { Aside, LinkCard, Steps } from '@astrojs/starlight/components'
+
+Pour utiliser **ROM RAG**, il faut être connecté. Chaque compte a **sa propre
+bibliothèque** : les analyses, les validations et les collections d'un compte ne
+sont pas visibles depuis un autre.
+
+<Aside type="note" title="Une interface en anglais">
+  L'interface de l'application est en anglais. Ce manuel cite les libellés tels
+  qu'ils apparaissent à l'écran, en **gras**, avec leur traduction.
+</Aside>
+
+## Utiliser le compte de démonstration
+
+Un compte est déjà prêt pour essayer l'application tout de suite :
+
+| Champ                       | Valeur                                                   |
+| --------------------------- | -------------------------------------------------------- |
+| **Email address** (e-mail)  | `demo@example.com`                                       |
+| **Password** (mot de passe) | la valeur de `DEMO_USER_PASSWORD` dans le fichier `.env` |
+
+Avec les réglages fournis par défaut, ce mot de passe est `DemoPassword1234`.
+
+## Créer votre compte
+
+<Steps>
+
+1. Ouvrez l'application à l'adresse `http://localhost:5173`. Si vous n'êtes pas
+   connecté, la page **Log in** (connexion) s'affiche.
+
+2. Cliquez sur **Create an account** (créer un compte), en bas de la page.
+
+3. Remplissez le formulaire **Sign up** (inscription) :
+   - **Email address** : votre adresse e-mail ;
+   - **Display name (optional)** : le nom affiché en haut à droite, facultatif ;
+   - **Password** : un mot de passe d'**au moins 12 caractères**.
+
+4. Cliquez sur **Create an account**. Vous êtes connecté directement et arrivez
+   sur votre bibliothèque, vide pour l'instant.
+
+</Steps>
+
+## Se connecter
+
+Sur la page **Log in**, saisissez votre adresse e-mail et votre mot de passe,
+puis cliquez sur **Log in**.
+
+<Aside type="tip" title="Vous restez connecté">
+  Votre connexion est conservée **7 jours** après votre dernière utilisation :
+  chaque visite repousse ce délai. Passé 7 jours sans utiliser l'application, il
+  faudra simplement vous reconnecter.
+</Aside>
+
+## Se déconnecter
+
+Deux possibilités :
+
+- cliquez sur votre nom en **haut à droite**, puis sur **Logout** (se
+  déconnecter) ;
+- ou ouvrez **Settings** (réglages) dans le menu de gauche, puis cliquez sur
+  **Logout**.
+
+La page **Settings** affiche aussi votre adresse e-mail, votre nom et la date de
+création du compte (**Joined**).
+
+## Messages d'erreur
+
+| Message affiché                                      | Signification                                                                                |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `Email or password invalid.`                         | L'adresse ou le mot de passe est incorrect. Vérifiez les majuscules et la langue du clavier. |
+| `An account already exists with this email address.` | Cette adresse a déjà un compte : utilisez **Log in** à la place.                             |
+| Le mot de passe est refusé à l'inscription           | Il fait moins de 12 caractères.                                                              |
+
+<Aside type="caution" title="Mot de passe oublié">
+  L'application ne propose pas encore de réinitialisation du mot de passe. Créez
+  un nouveau compte avec une autre adresse, ou demandez de l'aide à l'équipe du
+  projet.
+</Aside>
+
+## Et ensuite ?
+
+<LinkCard
+  title="Utiliser l'application"
+  description="Le tour de l'interface et le parcours complet, de l'analyse à la validation."
+  href="../utiliser-l-application/"
+/>

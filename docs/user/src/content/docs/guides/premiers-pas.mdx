@@ -80,26 +80,11 @@ comme n'importe quel autre logiciel :
      l'application. La fermer revient à éteindre ROM RAG.
    </Aside>
 
-4. **Importer les catalogues de jeux**
+   Pendant ce démarrage, l'application **importe automatiquement les catalogues
+   de jeux** fournis avec le projet : vous n'avez rien à faire. Les détails sont
+   sur la page [Importer les catalogues](../importer-les-catalogues/).
 
-   Sans catalogue, l'application ne peut reconnaître aucun jeu. Ouvrez un
-   **second terminal** dans le dossier du projet, puis lancez la commande
-   correspondant à votre système :
-
-   ```powershell title="Windows"
-   powershell -ExecutionPolicy Bypass -File scripts\import-dat.ps1
-   ```
-
-   ```bash title="macOS / Linux"
-   ./scripts/import-dat.sh
-   ```
-
-   Si le script indique que l'application ne répond pas, c'est qu'elle n'a pas
-   fini de démarrer : patientez une minute, puis relancez-le. Tous les détails
-   se trouvent sur la page
-   [Importer les catalogues](../importer-les-catalogues/).
-
-5. **Ouvrir l'application dans votre navigateur**
+4. **Ouvrir l'application dans votre navigateur**
 
    Ouvrez votre navigateur habituel (Chrome, Firefox, Edge…) et tapez cette
    adresse dans la barre d'adresse :
@@ -109,31 +94,40 @@ comme n'importe quel autre logiciel :
    ```
 
    Après quelques secondes lors du premier démarrage, vous arrivez sur la page
-   d'accueil de **ROM RAG**.
+   de connexion de **ROM RAG**. Si la page reste blanche, l'application n'a pas
+   fini de démarrer : patientez une minute, puis rechargez la page.
+
+5. **Vous connecter**
+
+   Pour un premier essai, utilisez le compte de démonstration :
+   `demo@example.com`, avec le mot de passe `DemoPassword1234`. Vous pouvez
+   aussi créer votre propre compte. Tout est expliqué sur la page
+   [Compte et connexion](../compte-et-connexion/).
 
 </Steps>
 
 ## Arrêter l'application proprement
 
-Quand vous avez terminé, retournez dans le terminal et tapez :
+Quand vous avez terminé, ouvrez un **second terminal** dans le dossier du projet
+et tapez :
 
 ```bash
 npm run docker:dev:down
 ```
 
-Cela éteint proprement l'application.
+Cela éteint proprement l'application. Vous pouvez ensuite fermer le premier
+terminal.
 
 <Aside type="tip" title="Rien n'est perdu">
   Vos données et les catalogues importés sont conservés. La prochaine fois, il
   vous suffit de refaire l'étape 3 (`npm run docker:dev`) dans le même dossier,
-  puis de rouvrir votre navigateur à l'étape 5. Inutile de réimporter les
-  catalogues.
+  puis de rouvrir votre navigateur à l'étape 4.
 </Aside>
 
 ## Et ensuite ?
 
 <LinkCard
-  title="Utiliser l'application"
-  description="Choisissez un dossier de ROMs, lancez une analyse et validez les propositions de l'IA."
-  href="../utiliser-l-application/"
+  title="Où placer mes ROMs ?"
+  description="Le dossier que ROM RAG analyse et les consoles prises en charge."
+  href="../ou-placer-mes-roms/"
 />

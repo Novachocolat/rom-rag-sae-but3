@@ -1,0 +1,133 @@
+---
+title: Valider les propositions
+description:
+  Accepter ou refuser les propositions de l'IA depuis la page Review, à la
+  souris ou au clavier.
+---
+
+import { Aside, LinkCard, Steps } from '@astrojs/starlight/components'
+
+Tout ce que l'IA propose **attend votre décision** dans la page **Review**
+(revue) : rien n'est appliqué sans votre accord. Cette page affiche les
+propositions **une par une**, pour les traiter rapidement.
+
+## Les deux onglets
+
+| Onglet                  | Traduction      | Contenu                                                                                             |
+| ----------------------- | --------------- | --------------------------------------------------------------------------------------------------- |
+| **Identifications (n)** | Identifications | Les jeux inconnus que l'IA a tenté d'identifier, depuis le bouton **Identify with AI** d'une fiche. |
+| **Groupings (n)**       | Regroupements   | Les collections proposées par l'IA, depuis le bouton **Detect collections**.                        |
+
+Le chiffre entre parenthèses indique combien de propositions restent à traiter.
+Quand un onglet est vide, le message **Nothing left to review** (plus rien à
+traiter) s'affiche.
+
+## Traiter une identification
+
+<Steps>
+
+1. Ouvrez l'onglet **Identifications**.
+
+2. Lisez la carte affichée : les informations proposées, la jauge de confiance
+   et l'explication de l'IA (**Reasoning given by the model**).
+
+3. Décidez :
+   - **Accept** (accepter), ou la touche <kbd>A</kbd> : les informations sont
+     recopiées sur la fiche du jeu, qui passe en **Confirmed** ;
+   - **Reject** (refuser), ou la touche <kbd>R</kbd> : le jeu reste inchangé.
+
+4. La proposition suivante s'affiche automatiquement, et un message confirme
+   votre choix (par exemple **Accepted: Wario Land 4**).
+
+</Steps>
+
+<Aside type="caution" title="Pas de fenêtre de confirmation ici">
+  Contrairement à la fiche d'un jeu, la page **Review** applique votre choix
+  **immédiatement**, pour aller vite. Prenez le temps de lire avant d'appuyer
+  sur <kbd>A</kbd>.
+</Aside>
+
+## Accepter d'un coup les propositions les plus sûres
+
+Quand beaucoup de jeux attendent, le bouton **Accept all ≥ 90%** (tout accepter
+à partir de 90 %), en haut à droite de l'onglet **Identifications**, accepte en
+un clic **toutes** les propositions en attente dont la confiance atteint au
+moins **0,90**. Les autres restent dans la file, à traiter une par une.
+
+Un message indique le résultat, par exemple **Accepted 3 proposal(s)**. Si
+certaines n'ont pas pu être acceptées, il ajoute combien restent à traiter à la
+main (**left to review by hand**) : elles sont toujours dans la file.
+
+<Aside type="caution" title="Aucune confirmation, et pas de retour en arrière">
+  Le bouton agit **immédiatement**, sans afficher les propositions concernées.
+  Rappelez-vous qu'une confiance élevée reste l'avis de l'IA, pas une preuve
+  (voir [L'IA dans ROM
+  RAG](../l-ia-dans-rom-rag/#ce-que-veut-dire-la-confiance)). En cas de doute,
+  passez plutôt les propositions en revue une par une.
+</Aside>
+
+Ce bouton n'existe que pour les identifications, pas pour les regroupements.
+
+## Traiter un regroupement
+
+<Steps>
+
+1. Ouvrez l'onglet **Groupings**.
+
+2. La carte montre le titre proposé et un tableau des fichiers que l'IA pense
+   être le même jeu. Pour chaque fichier : son numéro (**#**), son nom, le
+   libellé de la variante, la région, la source de l'identification et un score
+   de ressemblance (**Cosine**, entre 0 et 1 : plus il est proche de 1, plus le
+   fichier ressemble aux autres).
+
+3. Si un fichier n'a rien à faire là, **décochez-le** dans la colonne **Keep**
+   (garder), ou appuyez sur sa touche numéro, de <kbd>1</kbd> à <kbd>9</kbd>. Il
+   apparaît alors barré.
+
+4. Décidez :
+   - **Accept**, ou <kbd>A</kbd> : la collection est gardée, sans les fichiers
+     décochés (message **Kept: …**) ;
+   - **Reject**, ou <kbd>R</kbd> : la collection est défaite, les jeux restent
+     dans votre bibliothèque (message **Dissolved: …**).
+
+</Steps>
+
+<Aside type="note" title="Au moins deux fichiers">
+  Une collection doit contenir **au moins deux fichiers**. Si vous en décochez
+  trop, le message « Keep at least two ROMs, or reject the grouping » s'affiche
+  : recochez un fichier, ou refusez le regroupement.
+</Aside>
+
+## Naviguer
+
+Les flèches **‹** et **›** en bas à gauche, ou les touches <kbd>←</kbd> et
+
+<kbd>→</kbd>, passent d'une proposition à l'autre sans rien décider. Le compteur
+(par exemple `2 / 5`) indique votre position.
+
+## Récapitulatif des raccourcis clavier
+
+| Touche                      | Action                                                       |
+| --------------------------- | ------------------------------------------------------------ |
+| <kbd>A</kbd>                | Accepter la proposition affichée.                            |
+| <kbd>R</kbd>                | Refuser la proposition affichée.                             |
+| <kbd>←</kbd> / <kbd>→</kbd> | Proposition précédente / suivante.                           |
+| <kbd>1</kbd> à <kbd>9</kbd> | Onglet **Groupings** : garder ou retirer le fichier n°1 à 9. |
+
+Les raccourcis sont rappelés en bas de la page. Ils ne fonctionnent pas pendant
+que vous tapez dans un champ de texte.
+
+<Aside type="tip" title="Et si je me trompe ?">
+  Une identification refusée peut être redemandée depuis la fiche du jeu (bouton
+  **Identify with AI**). Attention : pendant 24 heures, l'IA redonnera la même
+  réponse, qu'elle garde en mémoire (voir [L'IA dans ROM
+  RAG](../l-ia-dans-rom-rag/#la-mémoire-de-lia-le-cache)).
+</Aside>
+
+## Et ensuite ?
+
+<LinkCard
+  title="L'IA dans ROM RAG"
+  description="Comprendre quand l'IA intervient, ce que veut dire sa confiance et pourquoi certaines réponses sont écartées."
+  href="../l-ia-dans-rom-rag/"
+/>

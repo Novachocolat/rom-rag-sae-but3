@@ -1,0 +1,107 @@
+---
+title: Parcourir la bibliothèque
+description:
+  Retrouver un jeu, filtrer par console ou par fiabilité, et lire le tableau de
+  la bibliothèque.
+---
+
+import { Aside, LinkCard } from '@astrojs/starlight/components'
+
+La page **Library** (bibliothèque) est la page d'accueil de l'application. Elle
+liste tous les jeux trouvés par vos analyses.
+
+## Lire le tableau
+
+Chaque ligne correspond à **un fichier** de votre dossier.
+
+| Colonne        | Traduction | Contenu                                                                                                     |
+| -------------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
+| **Name**       | Nom        | Le titre officiel du jeu s'il a été reconnu, sinon le nom du fichier. Cliquez dessus pour ouvrir sa fiche.  |
+| **Platform**   | Console    | La console du jeu, ou `—` si elle n'a pas pu être déterminée.                                               |
+| **Size**       | Taille     | La taille du fichier, en mégaoctets.                                                                        |
+| **Source**     | Source     | **Comment** le jeu a été identifié : par un catalogue, par l'IA, par vous… C'est l'indicateur de fiabilité. |
+| **Confidence** | Confiance  | Une jauge, un niveau (**Low**, **Medium**, **High**) et un score entre 0 et 1.                              |
+
+Les badges de la colonne **Source** et les niveaux de confiance sont tous
+expliqués sur la page
+[Statuts et confiance](../../reference/statuts-et-confiance/).
+
+<Aside type="tip" title="En un coup d'œil">
+  Un badge **vert** veut dire « reconnu par un catalogue », donc fiable. Un
+  badge **orange** (**Suggested by AI**) est une simple hypothèse de l'IA. Un
+  badge **gris** (**Unidentified**) signale un jeu inconnu.
+</Aside>
+
+## Rechercher un jeu
+
+Tapez quelques lettres dans le champ **Find…** (rechercher). La liste se met à
+jour pendant que vous tapez.
+
+- La recherche porte sur le **titre** du jeu **et** sur le **nom du fichier**.
+- Les majuscules et minuscules n'ont pas d'importance : `zelda` trouve « Legend
+  of Zelda, The ».
+- Un morceau de mot suffit : `poke` trouve tous les Pokémon.
+
+## Filtrer la liste
+
+Deux menus déroulants, à droite du champ de recherche, permettent de réduire la
+liste. Ils se combinent entre eux et avec la recherche.
+
+- **Any platform** (toutes les consoles) : n'afficher qu'une console.
+- **Any source** (toutes les sources) : n'afficher qu'un type d'identification.
+  Les choix sont affichés sous forme de codes, traduits ci-dessous.
+
+| Code             | Ce qu'il sélectionne                                       |
+| ---------------- | ---------------------------------------------------------- |
+| `DAT_SHA1`       | Reconnus exactement par un catalogue (empreinte SHA-1).    |
+| `DAT_MD5`        | Reconnus exactement par un catalogue (empreinte MD5).      |
+| `DAT_SHA1_DATA`  | Reconnus par un catalogue, en-tête du fichier mis de côté. |
+| `DAT_MD5_DATA`   | Idem, avec l'empreinte MD5.                                |
+| `DAT_NAME`       | Reconnus seulement par leur nom de fichier.                |
+| `AI_PROPOSED`    | Proposés par l'IA.                                         |
+| `USER_CONFIRMED` | Confirmés par vous, après une proposition de l'IA.         |
+| `UNIDENTIFIED`   | Non identifiés.                                            |
+
+<Aside type="tip" title="Trouver les jeux à traiter">
+  Choisissez `UNIDENTIFIED` dans **Any source** : vous obtenez la liste des jeux
+  pour lesquels demander l'aide de l'IA.
+</Aside>
+
+## Changer de page
+
+La bibliothèque affiche **20 jeux par page**. Quand il y en a davantage, des
+boutons apparaissent sous le tableau :
+
+- **Previous** (précédent) et **Next** (suivant) pour changer de page ;
+- entre les deux, votre position et le nombre total de jeux, par exemple
+  `1 / 2 · 37 ROMs` (page 1 sur 2, 37 jeux au total).
+
+Le nombre total tient compte de la recherche et des filtres en cours.
+
+## Exporter la bibliothèque
+
+Les boutons **Export CSV** et **Export JSON**, au-dessus du tableau,
+téléchargent la liste de **tous** vos jeux dans un fichier :
+
+| Format   | Fichier téléchargé | Pour quoi faire ?                                                                                     |
+| -------- | ------------------ | ----------------------------------------------------------------------------------------------------- |
+| **CSV**  | `library.csv`      | L'ouvrir dans un tableur (Excel, LibreOffice Calc…) pour trier, annoter ou imprimer votre collection. |
+| **JSON** | `library.json`     | Le réutiliser dans un autre programme.                                                                |
+
+Chaque ligne contient le titre, le nom et l'emplacement du fichier, la console,
+la région, l'année de sortie, la taille, la source de l'identification, la
+confiance et les empreintes MD5 et SHA-1.
+
+<Aside type="note">
+  L'export contient **toute** la bibliothèque, quels que soient la recherche,
+  les filtres et la page affichés. Pour n'exporter qu'un jeu et ses variantes,
+  utilisez l'export d'une [collection](../collections/#exporter-une-collection).
+</Aside>
+
+## Et ensuite ?
+
+<LinkCard
+  title="La fiche d'un jeu"
+  description="Tout ce que l'application sait d'un fichier, et l'aide de l'IA pour les jeux inconnus."
+  href="../fiche-d-un-jeu/"
+/>

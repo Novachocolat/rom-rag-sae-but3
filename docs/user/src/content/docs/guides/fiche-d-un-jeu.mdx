@@ -1,0 +1,145 @@
+---
+title: La fiche d'un jeu
+description:
+  Lire tout ce que ROM RAG sait d'un fichier, et demander à l'IA d'identifier un
+  jeu inconnu.
+---
+
+import { Aside, LinkCard, Steps } from '@astrojs/starlight/components'
+
+Cliquez sur le nom d'un jeu, dans la bibliothèque ou dans une collection, pour
+ouvrir sa **fiche**. Le lien **Back to the library** (retour à la bibliothèque),
+en haut, vous ramène à la liste.
+
+## L'en-tête : le verdict
+
+Sous le titre du jeu, vous trouvez :
+
+- le **badge de source**, qui dit comment le jeu a été identifié ;
+- la **jauge de confiance** ;
+- une **phrase d'explication**, qui dit en clair ce que ce badge signifie et à
+  quel point il est fiable. Par exemple : « **Exact match.** The SHA-1 of the
+  whole file is listed in an imported catalog » (correspondance exacte :
+  l'empreinte du fichier entier figure dans un catalogue).
+
+Toutes ces phrases sont traduites sur la page
+[Statuts et confiance](../../reference/statuts-et-confiance/).
+
+## Les quatre encadrés
+
+### Metadata (informations sur le jeu)
+
+Titre, console (**Platform**), région (**Region**), langues (**Languages**),
+année de sortie (**Release year**), éditeur (**Publisher**), genre (**Genre**)
+et résumé (**Summary**). Un tiret `—` signifie que l'information n'est pas
+connue.
+
+### File (le fichier)
+
+Où se trouve le fichier dans votre dossier (**Path**), son nom, son extension,
+sa taille, la date à laquelle il a été vu pour la première fois (**First seen**)
+et celle de sa dernière analyse (**Last scanned**).
+
+### Fingerprints (empreintes)
+
+Les **empreintes** sont des codes calculés à partir du contenu du fichier, comme
+une empreinte digitale : deux fichiers identiques au bit près ont toujours la
+même, et la moindre différence la change complètement. C'est grâce à elles que
+ROM RAG reconnaît un jeu de manière certaine.
+
+- **Whole file** : les empreintes du fichier entier (SHA-1, MD5, CRC32).
+- **Data only** : les empreintes calculées **sans l'en-tête**. Certains fichiers
+  (NES, certains SNES) commencent par quelques octets ajoutés qui ne font pas
+  partie du jeu. Les catalogues ne recensent que le jeu lui-même : ROM RAG met
+  donc ces octets de côté pour comparer. Le texte de l'encadré indique combien
+  d'octets ont été ignorés, ou qu'il n'y avait rien à ignorer.
+
+Vous n'avez pas besoin de comprendre ces codes : ils sont là pour vérifier, si
+besoin, que l'identification est juste.
+
+### Matching catalog entry (entrée du catalogue correspondante)
+
+Si un catalogue a reconnu le jeu, cet encadré montre la fiche du catalogue : le
+nom du catalogue utilisé, le nom officiel du jeu (**Game**), sa description, sa
+taille, l'état de la copie (**Dump status**) et ses empreintes.
+
+À côté d'une empreinte, une mention en vert indique ce qui correspond :
+
+- **equals the whole file** : identique à l'empreinte du fichier entier ;
+- **equals the data only** : identique à l'empreinte sans l'en-tête.
+
+Si aucun catalogue n'a reconnu le jeu, l'encadré l'indique : « No entry of an
+imported DAT catalog is linked to this file ».
+
+## Demander à l'IA d'identifier un jeu inconnu
+
+La section **AI identification**, en bas de la fiche, permet de demander de
+l'aide à l'IA pour un jeu **non identifié** (badge **Unidentified**).
+
+<Steps>
+
+1. Cliquez sur **Identify with AI** (identifier avec l'IA). Le bouton devient
+   **Asking the model…** (le modèle réfléchit).
+
+2. Patientez : une réponse peut prendre **jusqu'à deux minutes**. Vous pouvez
+   continuer à utiliser l'application pendant ce temps.
+
+3. Un message apparaît en bas de l'écran :
+   - **The AI made a proposal: review it below.** : l'IA a fait une proposition,
+     affichée juste en dessous ;
+   - **The AI answered, but its proposal was discarded automatically.** : l'IA a
+     répondu, mais sa réponse a été écartée automatiquement, par prudence (voir
+     [L'IA dans ROM RAG](../l-ia-dans-rom-rag/#pourquoi-une-proposition-est-écartée)).
+
+4. Lisez la proposition, puis cliquez sur **Accept** (accepter) ou **Reject**
+   (refuser). Accepter ouvre une fenêtre de confirmation : cliquez sur **Accept
+   proposal** pour confirmer, ou **Cancel** pour annuler.
+
+</Steps>
+
+<Aside
+  type="tip"
+  title="Une proposition ne change rien tant que vous ne l'acceptez pas"
+>
+  Accepter une proposition recopie ses informations sur la fiche du jeu, dont le
+  badge devient **Confirmed** (confirmé par vous). Refuser ne change rien au
+  jeu. Dans les deux cas, **votre fichier n'est jamais modifié**.
+</Aside>
+
+Le bouton **Identify with AI** n'apparaît pas toujours :
+
+| Message affiché à la place                                              | Pourquoi                                                                                              |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| « This ROM is already identified, so the AI cannot be asked about it. » | Le jeu est déjà identifié : l'IA n'est utile que pour les jeux inconnus.                              |
+| « A proposal is awaiting your review… »                                 | Une proposition attend déjà votre décision : acceptez-la ou refusez-la avant d'en demander une autre. |
+| Bouton grisé                                                            | L'IA est indisponible. Survolez le bouton pour connaître la raison.                                   |
+
+### L'historique des propositions
+
+Sous **Proposal history** (historique des propositions), toutes les réponses de
+l'IA pour ce jeu restent visibles, y compris celles refusées ou écartées. Chaque
+carte affiche :
+
+- les informations proposées (titre, console, région, langues…) ;
+- **Reasoning given by the model** : l'explication donnée par l'IA ;
+- son **état** : **Awaiting your review** (en attente), **Accepted by you**
+  (acceptée), **Rejected by you** (refusée) ou **Discarded automatically**
+  (écartée automatiquement) ;
+- en petit, le modèle utilisé, la durée de la réponse et si elle venait du cache
+  (**Cache: yes**).
+
+### Si l'IA ne répond pas
+
+| Message                                                       | Que faire ?                                                                              |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `Ollama is unreachable: the identification could not run.`    | L'IA est injoignable. Voir [Dépannage](../../reference/depannage/#lia-est-indisponible). |
+| `The model took too long to answer. Try again later.`         | Le serveur de l'IA est surchargé : réessayez un peu plus tard.                           |
+| `The configured model is not installed on the Ollama server.` | Le serveur de l'IA est mal configuré : prévenez l'équipe technique.                      |
+
+## Et ensuite ?
+
+<LinkCard
+  title="Les collections"
+  description="Réunissez les différentes versions d'un même jeu."
+  href="../collections/"
+/>

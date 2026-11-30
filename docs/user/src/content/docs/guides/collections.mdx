@@ -1,0 +1,111 @@
+---
+title: Les collections
+description:
+  Regrouper automatiquement les différentes versions d'un même jeu, et lire la
+  page des collections.
+---
+
+import { Aside, LinkCard, Steps } from '@astrojs/starlight/components'
+
+Une **collection** réunit tous les fichiers qui correspondent **au même jeu** :
+par exemple _Pokémon Red_ (version américaine) et _Pokémon Rouge_ (version
+française). Chaque fichier d'une collection en est une **variante**.
+
+## Détecter les collections
+
+<Steps>
+
+1. Analysez d'abord vos jeux (voir
+   [Analyser un dossier](../analyser-un-dossier/)).
+
+2. Cliquez sur **Collections** dans le menu de gauche.
+
+3. Cliquez sur **Detect collections** (détecter les collections), en haut à
+   droite. Le bouton devient **Detecting…** (détection en cours) et le message «
+   Detection started: collections appear as they are found » s'affiche.
+
+4. Les collections apparaissent au fur et à mesure, sans recharger la page.
+
+</Steps>
+
+Vous pouvez relancer la détection plus tard, par exemple après avoir analysé de
+nouveaux fichiers : seuls les jeux qui ne sont encore dans **aucune collection**
+sont examinés.
+
+## Comment ROM RAG regroupe les jeux
+
+La détection procède en trois temps, du plus sûr au moins sûr :
+
+1. **La famille du catalogue.** Les catalogues indiquent déjà qu'une version est
+   le « clone » d'une autre (par exemple, la version française d'un jeu
+   américain). Ces regroupements sont **certains** : aucune IA n'intervient.
+2. **Le même titre.** Les fichiers d'une même console qui ont le même titre, une
+   fois les mentions de région et de langue retirées, sont réunis. Là non plus,
+   pas d'IA.
+3. **La ressemblance, vérifiée par l'IA.** Pour les jeux restants, ROM RAG
+   cherche ceux qui se ressemblent, puis demande à l'IA de confirmer. Ces
+   regroupements sont des **propositions** que vous devez valider.
+
+<Aside type="caution" title="Limite actuelle du troisième temps">
+  Pour repérer les jeux qui se ressemblent, l'application doit d'abord avoir
+  transformé chaque jeu en « vecteur » (une sorte de signature de son contenu).
+  Cette étape ne peut pas encore être lancée depuis l'interface : tant qu'elle
+  n'a pas été faite par l'équipe technique, seuls les deux premiers temps
+  produisent des collections. Si l'IA est indisponible, les deux premiers temps
+  fonctionnent normalement et le troisième est sauté.
+</Aside>
+
+<Aside type="note" title="Les copies exactes comptent pour un">
+  Deux fichiers parfaitement identiques (une copie d'un même fichier) sont des
+  **doublons** : un seul des deux entre dans la collection.
+</Aside>
+
+## Lire la liste des collections
+
+Chaque ligne présente un jeu :
+
+| Élément        | Signification                                                                 |
+| -------------- | ----------------------------------------------------------------------------- |
+| Le titre       | Le nom du jeu commun à toutes ses variantes.                                  |
+| La console     | La console des variantes.                                                     |
+| **2 variants** | Le nombre de fichiers dans la collection.                                     |
+| **Catalog**    | Regroupement certain, fait grâce aux catalogues (temps 1 ou 2).               |
+| **AI**         | Regroupement proposé par l'IA (temps 3), accompagné de sa jauge de confiance. |
+| **Manual**     | Regroupement créé à la main.                                                  |
+
+**Cliquez sur une ligne** pour la déplier et voir ses variantes : le libellé de
+la variante (**Variant**), le fichier (**ROM**, cliquable pour ouvrir sa fiche),
+la région (**Region**), la taille (**Size**) et la source de l'identification
+(**Source**).
+
+S'il y a beaucoup de collections, les boutons **Previous** (précédent) et
+**Next** (suivant), en bas, permettent de changer de page.
+
+## Exporter une collection
+
+Une fois la ligne dépliée, les boutons **Export CSV** et **Export JSON**,
+au-dessus du tableau des variantes, téléchargent la liste des fichiers de
+**cette collection seulement** (fichier `collection.csv` ou `collection.json`).
+Les colonnes sont les mêmes que pour
+l'[export de la bibliothèque](../parcourir-la-bibliotheque/#exporter-la-bibliothèque).
+
+## Garder ou défaire une collection proposée par l'IA
+
+Une collection marquée **AI** apparaît tout de suite dans la liste, mais elle
+attend votre avis dans la page **Review** (revue), onglet **Groupings**
+(regroupements). Vous pouvez :
+
+- la **garder**, éventuellement en retirant les fichiers qui n'ont rien à y
+  faire ;
+- la **défaire** : la collection disparaît, les jeux restent dans votre
+  bibliothèque.
+
+Tout est expliqué sur la page suivante.
+
+## Et ensuite ?
+
+<LinkCard
+  title="Valider les propositions"
+  description="Acceptez ou refusez les propositions de l'IA, au clavier ou à la souris."
+  href="../valider-les-propositions/"
+/>

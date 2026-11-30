@@ -1,0 +1,108 @@
+---
+title: Analyser un dossier
+description:
+  Choisir un dossier de ROMs, lancer l'analyse et suivre sa progression en
+  direct.
+---
+
+import { Aside, LinkCard, Steps } from '@astrojs/starlight/components'
+
+L'**analyse** (_scan_ en anglais) est la première chose à faire : ROM RAG
+parcourt un dossier et tous ses sous-dossiers, calcule l'**empreinte** de chaque
+fichier, puis la compare aux catalogues pour reconnaître le jeu.
+
+<Aside type="note" title="Où sont mes fichiers ?">
+  L'application ne voit qu'un seul dossier : `dataset/roms` par défaut, ou celui
+  que vous avez choisi. Si vos jeux n'apparaissent pas, lisez d'abord [Où placer
+  mes ROMs ?](../ou-placer-mes-roms/).
+</Aside>
+
+## Lancer une analyse
+
+<Steps>
+
+1. Cliquez sur **Scan** dans le menu de gauche.
+
+2. **Choisissez le dossier à analyser.** En haut de la page, le chemin du
+   dossier actuel est affiché ; `/` correspond à la racine, c'est-à-dire tout
+   votre dossier de ROMs.
+   - Cliquez sur le nom d'un sous-dossier (par exemple `gb`) pour entrer dedans.
+   - Cliquez sur **..** pour remonter d'un niveau.
+
+3. **Choisissez le type d'analyse** avec la case **Only new or modified files**
+   (seulement les fichiers nouveaux ou modifiés), cochée par défaut. Voir
+   [ci-dessous](#analyse-rapide-ou-complète).
+
+4. Cliquez sur **Start** (démarrer). L'analyse porte sur le dossier affiché **et
+   tous ses sous-dossiers**.
+
+</Steps>
+
+<Aside type="tip" title="Tout analyser d'un coup">
+  Pour analyser toute votre collection, restez à la racine `/` et cliquez
+  directement sur **Start**.
+</Aside>
+
+## Analyse rapide ou complète
+
+| Case **Only new or modified files** | Ce qui est analysé                                                                                          | Quand l'utiliser                                                                         |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Cochée (par défaut)                 | Uniquement les fichiers **nouveaux**, ou **modifiés** depuis leur dernière analyse. Les autres sont sautés. | Après avoir ajouté quelques jeux : c'est beaucoup plus rapide sur une grosse collection. |
+| Décochée                            | **Tous** les fichiers du dossier, même ceux déjà connus.                                                    | Après avoir importé un nouveau catalogue, pour que les jeux déjà analysés en profitent.  |
+
+<Aside type="caution" title="Après l'import d'un catalogue, décochez la case">
+  Un jeu déjà analysé n'est pas modifié par l'import d'un catalogue : l'analyse
+  rapide le saute. Pour qu'il soit reconnu par le nouveau catalogue, relancez
+  une analyse **complète**, case décochée.
+</Aside>
+
+Avec l'analyse rapide, les compteurs ne portent que sur les fichiers réellement
+analysés. Si rien n'a changé depuis la dernière fois, l'analyse se termine
+aussitôt avec **0 / 0 files** : c'est normal.
+
+## Suivre la progression
+
+Une barre de progression apparaît sous le bouton et se met à jour en direct :
+
+| Information affichée      | Signification                                                 |
+| ------------------------- | ------------------------------------------------------------- |
+| **Scan in progress (…)**  | L'analyse est en cours, suivie de son état (voir ci-dessous). |
+| **12 / 37 files**         | Nombre de fichiers déjà traités, sur le nombre à analyser.    |
+| **10 identified**         | Fichiers reconnus grâce à un catalogue.                       |
+| **0 errors**              | Fichiers qui n'ont pas pu être lus.                           |
+| **Current: gb/Tetris.gb** | Le dernier fichier traité.                                    |
+
+L'état entre parenthèses peut être :
+
+| État        | Signification                                                |
+| ----------- | ------------------------------------------------------------ |
+| `PENDING`   | L'analyse va démarrer.                                       |
+| `RUNNING`   | L'analyse est en cours. Le bouton **Start** est désactivé.   |
+| `COMPLETED` | L'analyse est terminée.                                      |
+| `CANCELLED` | L'analyse a été interrompue avant la fin.                    |
+| `FAILED`    | L'analyse a échoué ; le message d'erreur s'affiche en rouge. |
+
+L'analyse du jeu de démonstration (37 fichiers) ne prend que quelques secondes.
+
+## Ce que fait l'analyse, et ce qu'elle ne fait pas
+
+- Elle **n'utilise pas l'IA** : elle se contente de comparer vos fichiers aux
+  catalogues. Elle fonctionne donc même si l'IA est indisponible.
+- Un fichier **cassé** (vide, incomplet) **ne bloque jamais** l'analyse : il
+  apparaît simplement comme non identifié, ou est compté dans **errors** s'il
+  est illisible.
+- Vous pouvez **relancer une analyse** autant de fois que vous voulez, par
+  exemple après avoir ajouté des fichiers : les jeux déjà connus sont mis à
+  jour, pas dupliqués.
+- Elle **ne retire pas** de la bibliothèque les jeux dont le fichier a été
+  supprimé ou déplacé : ils restent affichés.
+
+## Et ensuite ?
+
+Une fois l'analyse terminée, vos jeux apparaissent dans la page **Library**.
+
+<LinkCard
+  title="Parcourir la bibliothèque"
+  description="Retrouvez vos jeux, filtrez-les et repérez ceux qui ne sont pas reconnus."
+  href="../parcourir-la-bibliotheque/"
+/>

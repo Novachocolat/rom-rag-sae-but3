@@ -4,7 +4,7 @@ import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OllamaUnavailableError } from '../client/ollama/ollama.error.js'
 import { AppError } from '../lib/error.js'
-import { startJob } from '../lib/job-runner.js'
+import { startExclusiveJob } from '../lib/job-runner.js'
 import { errorMiddleware } from '../middleware/error.middleware.js'
 import {
   buildGroupingPorts,
@@ -37,8 +37,11 @@ vi.mock('../middleware/require-auth.middleware.js', () => ({
     next()
   },
 }))
+vi.mock('../middleware/rate-limit.middleware.js', () => ({
+  aiJobRateLimit: (_req: Request, _res: Response, next: NextFunction) => next(),
+}))
 vi.mock('../lib/prisma.js', () => ({ prisma: {} }))
-vi.mock('../lib/job-runner.js', () => ({ startJob: vi.fn() }))
+vi.mock('../lib/job-runner.js', () => ({ startExclusiveJob: vi.fn() }))
 vi.mock('../storage/dat.storage.js', () => ({ listPlatforms: vi.fn() }))
 vi.mock('../service/ai-grouping.service.js', () => ({
   GROUPING_PROMPT: { name: 'grouping', version: 'v1' },
@@ -129,10 +132,10 @@ function makeDetail() {
   }
 }
 
-// Makes startJob run the job and hands back its promise, so a test can wait
+// Makes startExclusiveJob run the job and hands back its promise, so a test can wait
 function captureJob(): () => Promise<unknown> {
   let job: Promise<unknown> = Promise.resolve()
-  vi.mocked(startJob).mockImplementation((fn) => {
+  vi.mocked(startExclusiveJob).mockImplementation((_key, fn) => {
     job = fn(new AbortController().signal)
     return 'job-1'
   })
@@ -176,26 +179,16 @@ describe('collection.routes', () => {
     })
 
     it('answers 409 while a detection of the same user is running', async () => {
-      const waitForJob = captureJob()
-      let finish: (rows: GroupingRomRow[]) => void = () => undefined
-      vi.mocked(listRomsForGrouping).mockReturnValue(
-        new Promise((resolve) => {
-          finish = resolve
-        }),
+      vi.mocked(startExclusiveJob).mockReturnValue(null)
+
+      const res = await request(buildApp()).post('/api/collections/detect')
+
+      expect(res.status).toBe(409)
+      expect(res.body.error.code).toBe('DETECTION_ALREADY_RUNNING')
+      expect(startExclusiveJob).toHaveBeenCalledWith(
+        'detect:user-1',
+        expect.any(Function),
       )
-
-      const first = await request(buildApp()).post('/api/collections/detect')
-      const second = await request(buildApp()).post('/api/collections/detect')
-      finish([])
-      await waitForJob()
-      const third = await request(buildApp()).post('/api/collections/detect')
-      await waitForJob()
-
-      expect(first.status).toBe(202)
-      expect(second.status).toBe(409)
-      expect(second.body.error.code).toBe('DETECTION_ALREADY_RUNNING')
-      // The guard is released once the first run is over
-      expect(third.status).toBe(202)
     })
 
     it('builds the catalog collections, then an AI collection for isolated ROMs', async () => {

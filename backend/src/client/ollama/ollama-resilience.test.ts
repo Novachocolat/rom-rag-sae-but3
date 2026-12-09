@@ -2,7 +2,7 @@ import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../app.js'
 import { env } from '../../env.js'
-import { startJob } from '../../lib/job-runner.js'
+import { startExclusiveJob } from '../../lib/job-runner.js'
 import { logger } from '../../lib/logger.js'
 import { redis } from '../../lib/redis.js'
 import { EMBEDDING_BATCH_SIZE } from '../../service/embedding.service.js'
@@ -46,10 +46,10 @@ vi.mock('../../lib/logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }))
 vi.mock('../../lib/redis.js', () => ({
-  redis: { get: vi.fn(), expire: vi.fn() },
+  redis: { get: vi.fn(), expire: vi.fn(), incr: vi.fn() },
 }))
 vi.mock('../../lib/prisma.js', () => ({ prisma: {} }))
-vi.mock('../../lib/job-runner.js', () => ({ startJob: vi.fn() }))
+vi.mock('../../lib/job-runner.js', () => ({ startExclusiveJob: vi.fn() }))
 vi.mock('../../storage/rom.storage.js', () => ({
   findRomById: vi.fn(),
   listUnidentifiedRomIds: vi.fn(),
@@ -227,10 +227,10 @@ function identify() {
     .set('Cookie', AUTH_COOKIE)
 }
 
-// Makes startJob run the job and hands back its promise, so a test can wait
+// Makes startExclusiveJob run the job and hands back its promise, so a test can wait
 function captureJob(): () => Promise<unknown> {
   let job: Promise<unknown> = Promise.resolve()
-  vi.mocked(startJob).mockImplementation((fn) => {
+  vi.mocked(startExclusiveJob).mockImplementation((_key, fn) => {
     job = fn(new AbortController().signal)
     return 'job-1'
   })
@@ -291,6 +291,7 @@ describe('Ollama resilience', () => {
     })
     vi.mocked(redis.get).mockResolvedValue('user-1')
     vi.mocked(redis.expire).mockResolvedValue(1)
+    vi.mocked(redis.incr).mockResolvedValue(1)
   })
 
   afterEach(() => {

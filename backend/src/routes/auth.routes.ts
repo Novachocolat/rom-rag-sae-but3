@@ -6,9 +6,16 @@ import { AppError } from '../lib/error.js'
 import { validate } from '../middleware/validate.middleware.js'
 import { requireAuth } from '../middleware/require-auth.middleware.js'
 import {
+  loginAccountKey,
+  loginAccountRateLimit,
+  loginIpRateLimit,
+  signupRateLimit,
+} from '../middleware/rate-limit.middleware.js'
+import {
   createSessionToken,
   hashPassword,
   toPublicUser,
+  verifyDummyPassword,
   verifyPassword,
 } from '../service/auth.service.js'
 import {
@@ -17,6 +24,7 @@ import {
   findUserById,
 } from '../storage/user.storage.js'
 import { deleteSession, saveSession } from '../storage/session.storage.js'
+import { clearRateLimit } from '../storage/rate-limit.storage.js'
 
 export const authRouter = Router()
 
@@ -64,10 +72,12 @@ async function startSession(res: Response, userId: string): Promise<void> {
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/ApiError' }
+ *       429: { $ref: '#/components/responses/TooManyRequests' }
  */
 // POST /api/auth/signup: creates the user and logs them in
 authRouter.post(
   '/auth/signup',
+  signupRateLimit,
   validate({ body: signupSchema }),
   async (req, res, next) => {
     try {
@@ -118,11 +128,14 @@ authRouter.post(
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/ApiError' }
+ *       429: { $ref: '#/components/responses/TooManyRequests' }
  */
 // POST /api/auth/login: checks the credentials and opens a fresh session
 authRouter.post(
   '/auth/login',
+  loginIpRateLimit,
   validate({ body: loginSchema }),
+  loginAccountRateLimit,
   async (req, res, next) => {
     try {
       const { email, password } = req.body
@@ -134,17 +147,15 @@ authRouter.post(
       )
 
       const user = await findUserByEmail(email)
-      if (!user) {
+      const valid = user
+        ? await verifyPassword(user.passwordHash, password)
+        : await verifyDummyPassword(password)
+      if (!user || !valid) {
         next(invalidCredentials)
         return
       }
 
-      const valid = await verifyPassword(user.passwordHash, password)
-      if (!valid) {
-        next(invalidCredentials)
-        return
-      }
-
+      await clearRateLimit(loginAccountKey(req))
       await startSession(res, user.id)
 
       res.status(200).json(toPublicUser(user))

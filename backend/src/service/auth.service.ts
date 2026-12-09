@@ -29,6 +29,19 @@ export function verifyPassword(
   return argon2Verify(hashed, plain, ARGON2_OPTIONS)
 }
 
+// Hash of a random password, computed once at startup for verifyDummyPassword
+const dummyHash = argon2Hash(randomBytes(16).toString('hex'), ARGON2_OPTIONS)
+
+/**
+ * Spends the time of a real verification for an unknown email, so the login
+ * response time does not reveal which emails have an account.
+ * @returns Always false
+ */
+export async function verifyDummyPassword(plain: string): Promise<false> {
+  await argon2Verify(await dummyHash, plain, ARGON2_OPTIONS)
+  return false
+}
+
 // Generates an opaque, unguessable session token (32 random bytes, base64url)
 export function createSessionToken(): string {
   return randomBytes(32).toString('base64url')

@@ -2,6 +2,7 @@ import path from 'node:path'
 import express, { Router } from 'express'
 import { z } from 'zod'
 import { AppError } from '../lib/error.js'
+import { requireAuth } from '../middleware/require-auth.middleware.js'
 import { validate } from '../middleware/validate.middleware.js'
 import {
   importDatFile,
@@ -32,6 +33,7 @@ export const datRouter = Router()
  *   get:
  *     tags: [DAT]
  *     summary: Lists the imported .dat catalogs, newest first
+ *     security: [{ sessionCookie: [] }]
  *     responses:
  *       200:
  *         description: Imported catalogs with their platform
@@ -44,9 +46,10 @@ export const datRouter = Router()
  *                 data:
  *                   type: array
  *                   items: { $ref: '#/components/schemas/DatFile' }
+ *       401: { $ref: '#/components/responses/Unauthorized' }
  */
 // GET /api/dat: every imported catalog with its platform
-datRouter.get('/dat', async (_req, res) => {
+datRouter.get('/dat', requireAuth, async (_req, res) => {
   const datFiles = await getDatCatalog()
   res.json({ data: datFiles })
 })
@@ -57,6 +60,7 @@ datRouter.get('/dat', async (_req, res) => {
  *   post:
  *     tags: [DAT]
  *     summary: Imports a .dat catalog from dataset/dat
+ *     security: [{ sessionCookie: [] }]
  *     requestBody:
  *       required: true
  *       content:
@@ -70,6 +74,7 @@ datRouter.get('/dat', async (_req, res) => {
  *           application/json:
  *             schema: { $ref: '#/components/schemas/DatImportResult' }
  *       400: { $ref: '#/components/responses/BadRequest' }
+ *       401: { $ref: '#/components/responses/Unauthorized' }
  *       404:
  *         description: No such file in dataset/dat (DAT_FILE_NOT_FOUND)
  *         content:
@@ -84,6 +89,7 @@ datRouter.get('/dat', async (_req, res) => {
 // POST /api/dat/import: parses a catalog of dataset/dat and stores its entries
 datRouter.post(
   '/dat/import',
+  requireAuth,
   validate({ body: importBodySchema }),
   async (req, res) => {
     const { fileName } = req.body as z.infer<typeof importBodySchema>
@@ -98,6 +104,7 @@ datRouter.post(
  *   post:
  *     tags: [DAT]
  *     summary: Imports a .dat catalog sent as the raw request body
+ *     security: [{ sessionCookie: [] }]
  *     parameters:
  *       - in: query
  *         name: fileName
@@ -116,6 +123,7 @@ datRouter.post(
  *           application/json:
  *             schema: { $ref: '#/components/schemas/DatImportResult' }
  *       400: { $ref: '#/components/responses/BadRequest' }
+ *       401: { $ref: '#/components/responses/Unauthorized' }
  *       409:
  *         description: The same catalog content is already imported (DAT_ALREADY_IMPORTED)
  *         content:
@@ -123,9 +131,11 @@ datRouter.post(
  *             schema: { $ref: '#/components/schemas/ApiError' }
  */
 // POST /api/dat/upload?fileName=: imports a catalog picked from the user's disk
-// The global express.json() skips this body, so it is read raw here
+// The global express.json() skips this body, so it is read raw here, after
+// requireAuth so an anonymous client never gets 50 MB parsed
 datRouter.post(
   '/dat/upload',
+  requireAuth,
   express.raw({ type: 'application/octet-stream', limit: '50mb' }),
   validate({ query: uploadQuerySchema }),
   async (req, res) => {
@@ -147,11 +157,13 @@ datRouter.post(
  *   delete:
  *     tags: [DAT]
  *     summary: Deletes an imported catalog and its entries
+ *     security: [{ sessionCookie: [] }]
  *     parameters:
  *       - $ref: '#/components/parameters/IdPath'
  *     responses:
  *       204: { description: Catalog deleted }
  *       400: { $ref: '#/components/responses/BadRequest' }
+ *       401: { $ref: '#/components/responses/Unauthorized' }
  *       404: { $ref: '#/components/responses/NotFound' }
  *       409:
  *         description: A scanned ROM still references one of its entries (FOREIGN_KEY_CONSTRAINT)
@@ -162,6 +174,7 @@ datRouter.post(
 // DELETE /api/dat/:id: removes a catalog, refused while a ROM still points to it
 datRouter.delete(
   '/dat/:id',
+  requireAuth,
   validate({ params: idParamsSchema }),
   async (req, res) => {
     const { id } = req.params as z.infer<typeof idParamsSchema>
@@ -176,6 +189,7 @@ datRouter.delete(
  *   get:
  *     tags: [DAT]
  *     summary: Lists the platforms known from the imported catalogs
+ *     security: [{ sessionCookie: [] }]
  *     responses:
  *       200:
  *         description: Every platform
@@ -184,9 +198,10 @@ datRouter.delete(
  *             schema:
  *               type: array
  *               items: { $ref: '#/components/schemas/Platform' }
+ *       401: { $ref: '#/components/responses/Unauthorized' }
  */
 // GET /api/platforms: the platforms of the library filters
-datRouter.get('/platforms', async (_req, res, next) => {
+datRouter.get('/platforms', requireAuth, async (_req, res, next) => {
   try {
     const platforms = await listPlatformsCatalog()
     res

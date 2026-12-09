@@ -10,6 +10,12 @@
   Base URL of the API (defaults to http://localhost:<PORT from .env>/api, or to
   the API_URL environment variable). When set, the Docker checks are skipped,
   to target a backend running elsewhere (remote, or `npm run dev`).
+.PARAMETER Email
+  Account the script logs in with, since the catalog routes need a session
+  (defaults to the API_EMAIL environment variable, then to demo@example.com).
+.PARAMETER Password
+  Password of that account (defaults to the API_PASSWORD environment variable,
+  then to DEMO_USER_PASSWORD from .env).
 .PARAMETER Force
   Replaces the catalogs already imported under the same file name (deleted,
   then imported again) instead of skipping them. Alias: -F.
@@ -20,6 +26,8 @@
 #>
 param(
   [string]$ApiUrl = $env:API_URL,
+  [string]$Email = $env:API_EMAIL,
+  [string]$Password = $env:API_PASSWORD,
   [Alias('F')]
   [switch]$Force
 )
@@ -92,17 +100,23 @@ function Stop-Unreachable([string]$FileName, $ErrorRecord, [string]$Step) {
   Stop-WithError "The backend stopped answering during the $Step of $FileName."
 }
 
-# Reads PORT from .env, like docker-compose.yml does (defaults to 3000)
+# Reads a variable from .env, like docker-compose.yml does ($null if missing)
+function Read-EnvValue([string]$Name) {
+  $envFile = Join-Path $RootDir '.env'
+  if (-not (Test-Path -LiteralPath $envFile)) { return $null }
+  $line = Get-Content -LiteralPath $envFile | Where-Object { $_ -match "^$Name=" } | Select-Object -Last 1
+  if ($line) { return ($line -replace "^$Name=", '').Trim().Trim('"') }
+  return $null
+}
+
 $customApiUrl = [bool]$ApiUrl
 if (-not $ApiUrl) {
-  $port = '3000'
-  $envFile = Join-Path $RootDir '.env'
-  if (Test-Path -LiteralPath $envFile) {
-    $line = Get-Content -LiteralPath $envFile | Where-Object { $_ -match '^PORT=' } | Select-Object -Last 1
-    if ($line) { $port = ($line -replace '^PORT=', '').Trim().Trim('"') }
-  }
+  $port = Read-EnvValue 'PORT'
+  if (-not $port) { $port = '3000' }
   $ApiUrl = "http://localhost:$port/api"
 }
+if (-not $Email) { $Email = 'demo@example.com' }
+if (-not $Password) { $Password = Read-EnvValue 'DEMO_USER_PASSWORD' }
 
 # 1. Without ApiUrl, Docker must be installed, running, and the stack started
 if (-not $customApiUrl) {
@@ -137,9 +151,25 @@ if (-not (Test-Path -LiteralPath $DatDir -PathType Container)) {
   Stop-WithError "Directory not found: $DatDir"
 }
 
-# 3. Catalogs already imported, to skip (or replace) them
+# 3. Opens a session, kept in $session for every catalog request
+if (-not $Password) {
+  Stop-WithError 'No password to log in with: pass -Password, set API_PASSWORD, or DEMO_USER_PASSWORD in .env.'
+}
+$loginBody = [Text.Encoding]::UTF8.GetBytes((@{ email = $Email; password = $Password } | ConvertTo-Json -Compress))
 try {
-  $catalog = @((Invoke-RestMethod -Uri "$ApiUrl/dat" -TimeoutSec 10 -ErrorAction Stop).data)
+  $null = Invoke-RestMethod -Method Post -Uri "$ApiUrl/auth/login" `
+    -ContentType 'application/json; charset=utf-8' -Body $loginBody `
+    -SessionVariable session -TimeoutSec 10 -ErrorAction Stop
+} catch {
+  $status = Get-HttpStatus $_
+  if ($status -eq 401) { Stop-WithError "Wrong credentials for ${Email}: pass -Email and -Password." }
+  if ($status -eq 429) { Stop-WithError 'Too many login attempts: wait a few minutes, then retry.' }
+  Stop-WithError "Could not log in as $Email (HTTP $status)."
+}
+
+# 4. Catalogs already imported, to skip (or replace) them
+try {
+  $catalog = @((Invoke-RestMethod -Uri "$ApiUrl/dat" -WebSession $session -TimeoutSec 10 -ErrorAction Stop).data)
 } catch {
   Stop-WithError "Could not list the imported catalogs (GET $ApiUrl/dat)."
 }
@@ -163,13 +193,13 @@ foreach ($file in $files) {
     continue
   }
 
-  # 4. Replacing: the catalogs of the same file name are deleted first, with their entries
+  # 5. Replacing: the catalogs of the same file name are deleted first, with their entries
   if ($replacing) {
     Write-Host "  replacing $($file.Name)... " -NoNewline
     $deleteFailed = $false
     foreach ($entry in $existing) {
       try {
-        $null = Invoke-RestMethod -Method Delete -Uri "$ApiUrl/dat/$($entry.id)" -TimeoutSec 30 -ErrorAction Stop
+        $null = Invoke-RestMethod -Method Delete -Uri "$ApiUrl/dat/$($entry.id)" -WebSession $session -TimeoutSec 30 -ErrorAction Stop
       } catch {
         $status = Get-HttpStatus $_
         if ($status -eq 0) { Stop-Unreachable $file.Name $_ 'deletion' }
@@ -197,7 +227,7 @@ foreach ($file in $files) {
   try {
     $result = Invoke-RestMethod -Method Post -Uri "$ApiUrl/dat/import" `
       -ContentType 'application/json; charset=utf-8' -Body $body `
-      -TimeoutSec 600 -ErrorAction Stop
+      -WebSession $session -TimeoutSec 600 -ErrorAction Stop
     Write-Host "done ($($result.insertedEntries) entries)" -ForegroundColor Green
     if ($replacing) { $replaced++ } else { $imported++ }
   } catch {

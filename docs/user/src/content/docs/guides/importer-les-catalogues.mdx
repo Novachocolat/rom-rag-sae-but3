@@ -178,7 +178,10 @@ Avant d'importer quoi que ce soit, le script s'assure que :
 
 1. **Docker** est installé et en cours d'exécution ;
 2. l'**application** est démarrée ;
-3. elle **répond** correctement, avec sa base de données disponible.
+3. elle **répond** correctement, avec sa base de données disponible ;
+4. il peut **se connecter** : par défaut avec le compte de démonstration
+   (`demo@example.com` et le mot de passe `DEMO_USER_PASSWORD` du fichier
+   `.env`).
 
 Si l'une de ces conditions n'est pas remplie, il s'arrête **sans rien modifier**
 et affiche un message expliquant quoi faire.
@@ -192,6 +195,8 @@ et affiche un message expliquant quoi faire.
 | `The backend container is not running`  | L'application n'est pas lancée : `npm run docker:dev`.                        |
 | `The backend does not answer`           | L'application démarre encore : patientez une minute, puis relancez le script. |
 | `PostgreSQL or Redis is down`           | Consultez les journaux avec `npm run docker:dev:logs`.                        |
+| `Wrong credentials for ...`             | Indiquez un compte existant (voir l'encadré ci-dessous).                      |
+| `Too many login attempts`               | Trop d'essais de connexion : patientez 15 minutes, puis relancez le script.   |
 | `failed (HTTP 400: ...)`                | Le fichier n'est pas un catalogue No-Intro valide : remplacez-le.             |
 | `ROMs still reference this catalog`     | Voir [Remplacer un catalogue](#remplacer-un-catalogue).                       |
 | `running scripts is disabled` (Windows) | Utilisez exactement la commande `powershell -ExecutionPolicy Bypass ...`.     |
@@ -199,7 +204,10 @@ et affiche un message expliquant quoi faire.
 <Aside type="note" title="Pour les utilisateurs avancés">
   Le script contacte l'application sur le port défini par `PORT` dans le fichier
   `.env` (3000 par défaut). Pour viser une autre adresse, définissez la variable
-  d'environnement `API_URL`, par exemple `http://localhost:3001/api`.
+  d'environnement `API_URL`, par exemple `http://localhost:3001/api`. Pour se
+  connecter avec un autre compte que celui de démonstration, définissez
+  `API_EMAIL` et `API_PASSWORD` (ou passez `-Email` et `-Password` au script
+  PowerShell).
 </Aside>
 
 ## Et ensuite ?

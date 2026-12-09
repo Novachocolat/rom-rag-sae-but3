@@ -3,10 +3,10 @@ import { z } from 'zod'
 import { AppError } from '../lib/error.js'
 import { logger } from '../lib/logger.js'
 
-// Maps Prisma errors without importing any dependency
+// Maps Prisma errors without importing any dependency. Their `meta` (model,
+// operation, columns) describes the schema and is never sent to the client
 interface PrismaError extends Error {
   code?: string
-  meta?: Record<string, unknown>
 }
 
 // Handles errors by formatting them into JSON and hiding away stack trace
@@ -42,17 +42,14 @@ export function errorMiddleware(
       statusCode = 409
       code = 'CONFLICT'
       message = 'An identical resource already exists'
-      details = prismaErr.meta
     } else if (prismaErr.code === 'P2025') {
       statusCode = 404
       code = 'NOT_FOUND'
       message = 'Requested resource not found'
-      details = prismaErr.meta
     } else if (prismaErr.code === 'P2003') {
       statusCode = 409
       code = 'FOREIGN_KEY_CONSTRAINT'
       message = 'Resource is referenced elsewhere and cannot be deleted'
-      details = prismaErr.meta
     }
   }
 
@@ -63,15 +60,15 @@ export function errorMiddleware(
     code,
     path: req.originalUrl,
     method: req.method,
-    stack: err instanceof Error ? err.stack : String(err),
   }
 
-  // 3. 5xx are unexpected and logged as errors, anything else is a client mistake
+  // 3. 5xx are unexpected and logged as errors with their stack, anything else
+  // is a client mistake whose stack only bloats the logs (e.g. a login flood)
   if (statusCode >= 500) {
-    logger.error(
-      err instanceof Error ? err.message : 'Unhandled fatal error',
-      logMeta,
-    )
+    logger.error(err instanceof Error ? err.message : 'Unhandled fatal error', {
+      ...logMeta,
+      stack: err instanceof Error ? err.stack : String(err),
+    })
   } else {
     logger.warn(`Request failed: ${message}`, logMeta)
   }

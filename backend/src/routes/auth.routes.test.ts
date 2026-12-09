@@ -19,6 +19,8 @@ vi.mock('../lib/redis.js', () => ({
     get: vi.fn(),
     del: vi.fn(),
     expire: vi.fn(),
+    incr: vi.fn(),
+    ttl: vi.fn(),
   },
 }))
 
@@ -51,6 +53,8 @@ const redisSet = vi.mocked(redis.set)
 const redisGet = vi.mocked(redis.get)
 const redisDel = vi.mocked(redis.del)
 const redisExpire = vi.mocked(redis.expire)
+const redisIncr = vi.mocked(redis.incr)
+const redisTtl = vi.mocked(redis.ttl)
 
 // Tests for the four auth endpoints, covering the DoD scenarios end to end
 // through the real Express app (Prisma and Redis are mocked at the client
@@ -69,11 +73,20 @@ describe('auth routes', () => {
     redisGet.mockImplementation(
       async (key) => sessions.get(String(key)) ?? null,
     )
+    // Rate-limit counters, deleted along with sessions by the same `del`
+    const counters = new Map<string, number>()
+    redisIncr.mockImplementation(async (key) => {
+      const count = (counters.get(String(key)) ?? 0) + 1
+      counters.set(String(key), count)
+      return count
+    })
     redisDel.mockImplementation(async (key) => {
-      const existed = sessions.delete(String(key))
+      const existed =
+        sessions.delete(String(key)) || counters.delete(String(key))
       return existed ? 1 : 0
     })
     redisExpire.mockResolvedValue(1)
+    redisTtl.mockResolvedValue(600)
   })
 
   describe('POST /api/auth/signup', () => {
@@ -127,6 +140,24 @@ describe('auth routes', () => {
       expect(findUnique).toHaveBeenCalledWith({
         where: { email: 'player@example.com' },
       })
+    })
+
+    it('answers 429 once one address has tried 20 signups in an hour', async () => {
+      const app = createApp()
+
+      // The address limit runs before validation, so invalid bodies count too
+      for (let i = 0; i < 20; i++) {
+        expect(
+          (await request(app).post('/api/auth/signup').send({})).status,
+        ).toBe(400)
+      }
+      const response = await request(app)
+        .post('/api/auth/signup')
+        .send({ email: 'player@example.com', password: 'long enough pass' })
+
+      expect(response.status).toBe(429)
+      expect(response.body.error.code).toBe('RATE_LIMITED')
+      expect(create).not.toHaveBeenCalled()
     })
 
     it('rejects a password shorter than 12 characters', async () => {
@@ -185,6 +216,63 @@ describe('auth routes', () => {
 
       expect(response.status).toBe(401)
       expect(response.body.error.message).toBe('Invalid credentials')
+    })
+
+    it('answers 429 with Retry-After after 5 failed attempts on one account', async () => {
+      findUnique.mockResolvedValue(null)
+      const app = createApp()
+      const attempt = () =>
+        request(app)
+          .post('/api/auth/login')
+          .send({ email: 'player@example.com', password: 'wrong password' })
+
+      for (let i = 0; i < 5; i++) {
+        expect((await attempt()).status).toBe(401)
+      }
+      const response = await attempt()
+
+      expect(response.status).toBe(429)
+      expect(response.body.error.code).toBe('RATE_LIMITED')
+      expect(response.headers['retry-after']).toBe('600')
+      expect(findUnique).toHaveBeenCalledTimes(5)
+    })
+
+    it('answers 429 after 50 attempts from one address, whatever the account', async () => {
+      const app = createApp()
+
+      // The address limit runs before validation, so invalid bodies count too
+      for (let i = 0; i < 50; i++) {
+        expect(
+          (await request(app).post('/api/auth/login').send({})).status,
+        ).toBe(400)
+      }
+      const response = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'other@example.com', password: 'wrong password' })
+
+      expect(response.status).toBe(429)
+      expect(findUnique).not.toHaveBeenCalled()
+    })
+
+    it('forgets the failed attempts of an account once it logs in', async () => {
+      const { hashPassword } = await import('../service/auth.service.js')
+      const passwordHash = await hashPassword('correct horse battery staple')
+      findUnique.mockResolvedValue(dbUser({ passwordHash }))
+
+      await request(createApp())
+        .post('/api/auth/login')
+        .send({ email: 'player@example.com', password: 'wrong password' })
+      const response = await request(createApp()).post('/api/auth/login').send({
+        email: 'player@example.com',
+        password: 'correct horse battery staple',
+      })
+
+      expect(response.status).toBe(200)
+      expect(redisDel).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /^ratelimit:login-account:.+:player@example\.com$/,
+        ),
+      )
     })
   })
 

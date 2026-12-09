@@ -296,6 +296,13 @@ export const openapiSpec = swaggerJsdoc({
           description: 'The resource state forbids the operation',
           content: errorContent,
         },
+        // Answered by the limiters of middleware/rate-limit.middleware.ts
+        TooManyRequests: {
+          description:
+            'Rate limit reached (RATE_LIMITED), retry after the Retry-After header',
+          headers: { 'Retry-After': { schema: { type: 'integer' } } },
+          content: errorContent,
+        },
         OllamaError: {
           description:
             'Ollama is unreachable (503), timed out (504) or answered something unusable (502)',

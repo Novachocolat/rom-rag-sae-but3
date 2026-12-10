@@ -1,5 +1,5 @@
 # Single development image, shared by all services
-# Production images live in backend/Dockerfile and frontend/Dockerfile
+# The production image is the root Dockerfile (docker-compose.prod.yml)
 FROM node:24-alpine
 
 WORKDIR /app

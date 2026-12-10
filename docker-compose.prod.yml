@@ -1,0 +1,103 @@
+# Production stack, strictly local: npm run docker:prod (reads .env.prod)
+# No Nginx, no TLS (CONVENTIONS.md, Infrastructure): the app container serves
+# the API and the built frontend on http://localhost:${PORT}
+name: rom-rag-sae-but3-prod
+
+x-app-build: &app-build
+  context: .
+  dockerfile: Dockerfile
+
+# Connection strings built from the credentials of .env.prod, so each password
+# is written once. Use URL-safe characters in them. `:?` makes Compose refuse to
+# start while one of them is missing from .env.prod
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:?}?schema=public
+  REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    # Not published: only the app and init containers reach it
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    # Sessions live here: a password is required, and the port is not published
+    command: ['sh', '-c', 'exec redis-server --requirepass "$$REDIS_PASSWORD"']
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Applies the migrations (prisma migrate deploy) on every start, then serves
+  # the API and the frontend (see the CMD of the Dockerfile)
+  app:
+    build:
+      <<: *app-build
+      target: runtime
+    image: rom-rag-sae-but3:prod
+    restart: unless-stopped
+    env_file: .env.prod
+    environment:
+      <<: *app-env
+    # Bound to the loopback: the app is never reachable from the network
+    ports:
+      - '127.0.0.1:${PORT:-3000}:${PORT:-3000}'
+    volumes:
+      # Read-only: the app can never modify or delete a ROM (SECURITY.md)
+      - ${ROM_HOST_DIR:-./dataset/roms}:/roms:ro
+      # Catalogs offered by POST /api/dat/import
+      - ./dataset/dat:/app/dataset/dat:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q -O - http://127.0.0.1:${PORT:-3000}/api/health >/dev/null
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Runs once the app is healthy, so on a migrated schema: the seed (platforms,
+  # demo user, catalogs of dataset/dat), which only upserts and can be replayed.
+  # It needs tsx and the sources, hence the build stage of the image
+  init:
+    build:
+      <<: *app-build
+      target: build
+    image: rom-rag-sae-but3-build:prod
+    command: npm run db:seed -w @repo/backend
+    env_file: .env.prod
+    environment:
+      <<: *app-env
+    volumes:
+      - ./dataset/dat:/app/dataset/dat:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: 'no'
+
+volumes:
+  postgres_data:

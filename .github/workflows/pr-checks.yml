@@ -115,6 +115,15 @@ jobs:
       - name: Build dev image
         run: docker build -f Dockerfile.dev -t rom-rag-sae-but3-dev:ci .
 
+      # The template stands in for .env.prod, which is never committed
+      - name: Validate the production compose file
+        run: |
+          cp .env.prod.example .env.prod
+          docker compose --env-file .env.prod -f docker-compose.prod.yml config --quiet
+
+      - name: Build production image
+        run: docker build --target runtime -t rom-rag-sae-but3:ci .
+
   assign-reviewer:
     name: Assign default reviewer
     runs-on: ubuntu-latest

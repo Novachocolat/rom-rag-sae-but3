@@ -18,6 +18,46 @@ Please, follow these types of changes:
 _The changelog must only be updated at the end of the day or when a sprint is
 completed, **not at every single commit!**_
 
+## [Unreleased] - 2026-12-08
+
+### Added
+
+- Rate limiting (US 6.2): a homemade fixed-window limiter in Redis answers
+  `429 RATE_LIMITED` with `Retry-After` on login (per IP and per email), signup
+  (per IP), `identify-batch`, `embeddings/backfill` and `collections/detect`
+  (per user)
+- `startExclusiveJob`: a second identification batch or embedding backfill of
+  the same user answers `409` while the first one runs, like the detection
+- Production stack (US 6.3): a multi-stage `Dockerfile` (`node:24-alpine`,
+  non-root), `docker-compose.prod.yml`, `.env.prod.example` and
+  `npm run docker:prod:logs`. The backend serves the built frontend, runs
+  `prisma migrate deploy` at startup, and is only published on `127.0.0.1`
+  (ADR-014)
+- `docs/SECURITY.md` covers path confinement, the read-only mount, Argon2id,
+  sessions, ownership checks route by route, rate limiting, Zod, raw SQL,
+  Helmet, CORS, error disclosure, secrets and the accepted limits
+- The CI `docker-build` job also validates the production compose file and
+  builds the production image
+
+### Changed
+
+- The `/api/dat*` and `/api/platforms` routes require a session;
+  `scripts/import-dat.*` log in first (demo user, or `DAT_USER_EMAIL` /
+  `DAT_USER_PASSWORD`)
+- A missing HNSW index stops the backend in production, before it listens; it is
+  still only logged in development
+- Helmet no longer sends HSTS nor `upgrade-insecure-requests`, meaningless on
+  plain HTTP
+
+### Security
+
+- An unknown email costs one Argon2 verification at login, so the response time
+  no longer tells which accounts exist
+- `/api/library/browse` compares real paths: a symlink inside the library can no
+  longer list a folder outside it
+- Prisma error metadata (table and column names) is logged, no longer sent to
+  the client
+
 ## [Unreleased] - 2026-11-24
 
 ### Added

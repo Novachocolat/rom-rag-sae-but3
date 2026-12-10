@@ -22,6 +22,8 @@ export function errorMiddleware(
   let code = 'INTERNAL_ERROR'
   let message = 'An internal error occurred'
   let details: unknown = undefined
+  // Prisma metadata names tables and columns: it is logged, never sent to the client
+  let prismaMeta: Record<string, unknown> | undefined = undefined
 
   // 1. Classifies the error type
   if (err instanceof AppError) {
@@ -42,17 +44,17 @@ export function errorMiddleware(
       statusCode = 409
       code = 'CONFLICT'
       message = 'An identical resource already exists'
-      details = prismaErr.meta
+      prismaMeta = prismaErr.meta
     } else if (prismaErr.code === 'P2025') {
       statusCode = 404
       code = 'NOT_FOUND'
       message = 'Requested resource not found'
-      details = prismaErr.meta
+      prismaMeta = prismaErr.meta
     } else if (prismaErr.code === 'P2003') {
       statusCode = 409
       code = 'FOREIGN_KEY_CONSTRAINT'
       message = 'Resource is referenced elsewhere and cannot be deleted'
-      details = prismaErr.meta
+      prismaMeta = prismaErr.meta
     }
   }
 
@@ -63,6 +65,7 @@ export function errorMiddleware(
     code,
     path: req.originalUrl,
     method: req.method,
+    ...(prismaMeta && { prismaMeta }),
     stack: err instanceof Error ? err.stack : String(err),
   }
 

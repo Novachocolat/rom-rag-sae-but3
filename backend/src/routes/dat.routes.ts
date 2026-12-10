@@ -2,6 +2,7 @@ import path from 'node:path'
 import express, { Router } from 'express'
 import { z } from 'zod'
 import { AppError } from '../lib/error.js'
+import { requireAuth } from '../middleware/require-auth.middleware.js'
 import { validate } from '../middleware/validate.middleware.js'
 import {
   importDatFile,
@@ -24,6 +25,9 @@ const uploadQuerySchema = z.object({
   fileName: z.string().min(1, 'File name is required'),
 })
 
+// Catalogs are shared by every user, yet only a logged-in user may read or change them.
+// requireAuth is set per route: a router-level `use` would also run for every
+// other /api route, since this router is mounted on the root one
 export const datRouter = Router()
 
 /**
@@ -31,8 +35,10 @@ export const datRouter = Router()
  * /dat:
  *   get:
  *     tags: [DAT]
+ *     security: [{ sessionCookie: [] }]
  *     summary: Lists the imported .dat catalogs, newest first
  *     responses:
+ *       401: { $ref: '#/components/responses/Unauthorized' }
  *       200:
  *         description: Imported catalogs with their platform
  *         content:
@@ -46,7 +52,7 @@ export const datRouter = Router()
  *                   items: { $ref: '#/components/schemas/DatFile' }
  */
 // GET /api/dat: every imported catalog with its platform
-datRouter.get('/dat', async (_req, res) => {
+datRouter.get('/dat', requireAuth, async (_req, res) => {
   const datFiles = await getDatCatalog()
   res.json({ data: datFiles })
 })
@@ -56,6 +62,7 @@ datRouter.get('/dat', async (_req, res) => {
  * /dat/import:
  *   post:
  *     tags: [DAT]
+ *     security: [{ sessionCookie: [] }]
  *     summary: Imports a .dat catalog from dataset/dat
  *     requestBody:
  *       required: true
@@ -64,6 +71,7 @@ datRouter.get('/dat', async (_req, res) => {
  *           schema: { $ref: '#/components/schemas/DatImportRequest' }
  *           example: { fileName: 'Nintendo - Game Boy (20260915-022607).dat' }
  *     responses:
+ *       401: { $ref: '#/components/responses/Unauthorized' }
  *       201:
  *         description: Catalog imported with its entries
  *         content:
@@ -84,6 +92,7 @@ datRouter.get('/dat', async (_req, res) => {
 // POST /api/dat/import: parses a catalog of dataset/dat and stores its entries
 datRouter.post(
   '/dat/import',
+  requireAuth,
   validate({ body: importBodySchema }),
   async (req, res) => {
     const { fileName } = req.body as z.infer<typeof importBodySchema>
@@ -97,6 +106,7 @@ datRouter.post(
  * /dat/upload:
  *   post:
  *     tags: [DAT]
+ *     security: [{ sessionCookie: [] }]
  *     summary: Imports a .dat catalog sent as the raw request body
  *     parameters:
  *       - in: query
@@ -110,6 +120,7 @@ datRouter.post(
  *         application/octet-stream:
  *           schema: { type: string, format: binary }
  *     responses:
+ *       401: { $ref: '#/components/responses/Unauthorized' }
  *       201:
  *         description: Catalog imported with its entries
  *         content:
@@ -126,6 +137,7 @@ datRouter.post(
 // The global express.json() skips this body, so it is read raw here
 datRouter.post(
   '/dat/upload',
+  requireAuth,
   express.raw({ type: 'application/octet-stream', limit: '50mb' }),
   validate({ query: uploadQuerySchema }),
   async (req, res) => {
@@ -146,10 +158,12 @@ datRouter.post(
  * /dat/{id}:
  *   delete:
  *     tags: [DAT]
+ *     security: [{ sessionCookie: [] }]
  *     summary: Deletes an imported catalog and its entries
  *     parameters:
  *       - $ref: '#/components/parameters/IdPath'
  *     responses:
+ *       401: { $ref: '#/components/responses/Unauthorized' }
  *       204: { description: Catalog deleted }
  *       400: { $ref: '#/components/responses/BadRequest' }
  *       404: { $ref: '#/components/responses/NotFound' }
@@ -162,6 +176,7 @@ datRouter.post(
 // DELETE /api/dat/:id: removes a catalog, refused while a ROM still points to it
 datRouter.delete(
   '/dat/:id',
+  requireAuth,
   validate({ params: idParamsSchema }),
   async (req, res) => {
     const { id } = req.params as z.infer<typeof idParamsSchema>
@@ -175,8 +190,10 @@ datRouter.delete(
  * /platforms:
  *   get:
  *     tags: [DAT]
+ *     security: [{ sessionCookie: [] }]
  *     summary: Lists the platforms known from the imported catalogs
  *     responses:
+ *       401: { $ref: '#/components/responses/Unauthorized' }
  *       200:
  *         description: Every platform
  *         content:
@@ -186,7 +203,7 @@ datRouter.delete(
  *               items: { $ref: '#/components/schemas/Platform' }
  */
 // GET /api/platforms: the platforms of the library filters
-datRouter.get('/platforms', async (_req, res, next) => {
+datRouter.get('/platforms', requireAuth, async (_req, res, next) => {
   try {
     const platforms = await listPlatformsCatalog()
     res

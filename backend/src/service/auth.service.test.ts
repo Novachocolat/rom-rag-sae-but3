@@ -4,6 +4,7 @@ import {
   hashPassword,
   toPublicUser,
   verifyPassword,
+  verifyPasswordOrDummy,
 } from './auth.service.js'
 
 // Tests for the pure authentication logic: hashing, session tokens, and the
@@ -93,6 +94,31 @@ describe('auth.service', () => {
       })
 
       expect(publicUser.displayName).toBeNull()
+    })
+  })
+
+  // Login must cost the same with or without an account behind the email
+  describe('verifyPasswordOrDummy', () => {
+    it('verifies against the stored hash when the account exists', async () => {
+      const hashed = await hashPassword('correct horse battery staple')
+
+      await expect(
+        verifyPasswordOrDummy(hashed, 'correct horse battery staple'),
+      ).resolves.toBe(true)
+      await expect(verifyPasswordOrDummy(hashed, 'wrong')).resolves.toBe(false)
+    })
+
+    it('always answers false without an account, after running a real verification', async () => {
+      const startedAt = performance.now()
+      await expect(
+        verifyPasswordOrDummy(null, 'correct horse battery staple'),
+      ).resolves.toBe(false)
+      // The dummy hash is reused: a second unknown email still pays one Argon2 verification
+      const secondStartedAt = performance.now()
+      await expect(verifyPasswordOrDummy(null, 'anything')).resolves.toBe(false)
+
+      expect(secondStartedAt - startedAt).toBeGreaterThan(1)
+      expect(performance.now() - secondStartedAt).toBeGreaterThan(1)
     })
   })
 })

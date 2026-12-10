@@ -4,7 +4,7 @@ import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OllamaUnavailableError } from '../client/ollama/ollama.error.js'
 import { AppError } from '../lib/error.js'
-import { startJob } from '../lib/job-runner.js'
+import { startExclusiveJob } from '../lib/job-runner.js'
 import { errorMiddleware } from '../middleware/error.middleware.js'
 import {
   buildGroupingPorts,
@@ -38,7 +38,12 @@ vi.mock('../middleware/require-auth.middleware.js', () => ({
   },
 }))
 vi.mock('../lib/prisma.js', () => ({ prisma: {} }))
-vi.mock('../lib/job-runner.js', () => ({ startJob: vi.fn() }))
+vi.mock('../lib/job-runner.js', () => ({ startExclusiveJob: vi.fn() }))
+// The limiter has its own tests: here it always lets the request through
+vi.mock('../middleware/rate-limit.middleware.js', () => ({
+  byUser: vi.fn(),
+  rateLimit: () => (_req: unknown, _res: unknown, next: () => void) => next(),
+}))
 vi.mock('../storage/dat.storage.js', () => ({ listPlatforms: vi.fn() }))
 vi.mock('../service/ai-grouping.service.js', () => ({
   GROUPING_PROMPT: { name: 'grouping', version: 'v1' },
@@ -129,11 +134,15 @@ function makeDetail() {
   }
 }
 
-// Makes startJob run the job and hands back its promise, so a test can wait
+// Makes startExclusiveJob run the job and hands back its promise, so a test can
+// wait; it keeps the one-run-per-lock rule of job-runner
 function captureJob(): () => Promise<unknown> {
   let job: Promise<unknown> = Promise.resolve()
-  vi.mocked(startJob).mockImplementation((fn) => {
-    job = fn(new AbortController().signal)
+  const locks = new Set<string>()
+  vi.mocked(startExclusiveJob).mockImplementation((lock, fn) => {
+    if (locks.has(lock)) return null
+    locks.add(lock)
+    job = fn(new AbortController().signal).finally(() => locks.delete(lock))
     return 'job-1'
   })
   return () => job
@@ -635,6 +644,87 @@ describe('collection.routes', () => {
 
       expect(res.status).toBe(400)
       expect(acceptCollection).not.toHaveBeenCalled()
+    })
+  })
+
+  // US 6.2: every route works on the session's user only. getMemberSimilarities
+  // has no owner filter of its own, so a foreign collection must stop the
+  // request before it is ever called
+  describe('ownership', () => {
+    const notFound = () =>
+      AppError.notFound('COLLECTION_NOT_FOUND', 'Collection not found')
+
+    it.each([
+      ['GET', `/api/collections/${ID}`, undefined],
+      ['PATCH', `/api/collections/${ID}`, { canonicalTitle: 'Stolen' }],
+      ['POST', `/api/collections/${ID}/merge`, { sourceId: OTHER_ID }],
+      ['POST', `/api/collections/${ID}/accept`, { excludeRomIds: [] }],
+    ] as const)(
+      '%s %s answers 404 for a collection of another user without computing similarities',
+      async (method, path, body) => {
+        vi.mocked(getCollectionWithRoms).mockRejectedValue(notFound())
+        vi.mocked(updateCollection).mockRejectedValue(notFound())
+        vi.mocked(mergeCollections).mockRejectedValue(notFound())
+        vi.mocked(acceptCollection).mockRejectedValue(notFound())
+
+        const call =
+          request(buildApp())[method.toLowerCase() as 'get' | 'patch' | 'post'](
+            path,
+          )
+        const res = await (body ? call.send(body) : call)
+
+        expect(res.status).toBe(404)
+        expect(res.body.error.code).toBe('COLLECTION_NOT_FOUND')
+        expect(getMemberSimilarities).not.toHaveBeenCalled()
+      },
+    )
+
+    it('scopes every mutation and lookup to the session user', async () => {
+      vi.mocked(deleteCollection).mockResolvedValue()
+      vi.mocked(updateCollection).mockResolvedValue()
+      vi.mocked(mergeCollections).mockResolvedValue()
+      vi.mocked(acceptCollection).mockResolvedValue()
+      vi.mocked(getCollectionWithRoms).mockResolvedValue(makeDetail() as never)
+      vi.mocked(getMemberSimilarities).mockResolvedValue([])
+      vi.mocked(listCollections).mockResolvedValue({
+        collections: [],
+        total: 0,
+      })
+      vi.mocked(listPendingGroupingProposals).mockResolvedValue({
+        proposals: [],
+        total: 0,
+      })
+      vi.mocked(listRomsForGrouping).mockResolvedValue([])
+
+      const app = buildApp()
+      await request(app).delete(`/api/collections/${ID}`)
+      await request(app)
+        .patch(`/api/collections/${ID}`)
+        .send({ canonicalTitle: 'Tetris' })
+      await request(app)
+        .post(`/api/collections/${ID}/merge`)
+        .send({ sourceId: OTHER_ID })
+      await request(app)
+        .post(`/api/collections/${ID}/accept`)
+        .send({ excludeRomIds: [] })
+      await request(app).get('/api/collections')
+      await request(app).get('/api/collections/proposals')
+      await request(app).get('/api/collections/duplicates')
+
+      expect(deleteCollection).toHaveBeenCalledWith('user-1', ID)
+      expect(updateCollection).toHaveBeenCalledWith('user-1', ID, {
+        canonicalTitle: 'Tetris',
+      })
+      expect(mergeCollections).toHaveBeenCalledWith('user-1', ID, OTHER_ID)
+      expect(acceptCollection).toHaveBeenCalledWith('user-1', ID, [])
+      expect(getCollectionWithRoms).toHaveBeenCalledWith('user-1', ID)
+      expect(listCollections).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'user-1' }),
+      )
+      expect(listPendingGroupingProposals).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'user-1' }),
+      )
+      expect(listRomsForGrouping).toHaveBeenCalledWith('user-1')
     })
   })
 })

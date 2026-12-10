@@ -88,6 +88,32 @@ describe('errorMiddleware', () => {
     )
   })
 
+  it('must keep Prisma metadata (table and column names) out of the response, but log it', () => {
+    const prismaError = {
+      code: 'P2025',
+      meta: { modelName: 'DatFile', operation: 'a delete' },
+      message: 'Record to delete does not exist.',
+    }
+
+    errorMiddleware(
+      prismaError,
+      mockReq as Request,
+      mockRes as Response,
+      mockNext,
+    )
+
+    const body = vi.mocked(mockRes.json!).mock.calls[0]?.[0] as {
+      error: { details?: unknown }
+    }
+    expect(body.error.details).toBeUndefined()
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        prismaMeta: { modelName: 'DatFile', operation: 'a delete' },
+      }),
+    )
+  })
+
   it('must handle Prisma-known error P2025 as a 404 NOT_FOUND', () => {
     const prismaError = {
       code: 'P2025',

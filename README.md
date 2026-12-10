@@ -122,11 +122,33 @@ machine to scan (e.g. `ROM_HOST_DIR=D:/Games/ROMs`, forward slashes on Windows
 too), then run `docker compose up -d backend` to recreate the container. Keep
 `ROM_LIBRARY_ROOT=/roms`: it is the path inside the container.
 
-The production stack (`docker-compose.prod.yml` / `npm run docker:prod`) is
-**not implemented yet** (both the file and `.env.prod` are still empty),
-reported to a future sprint. Use `npm run docker:dev` until then; there will be
-no **Nginx/reverse-proxy layer**, since this project is never hosted publicly
-(see [CONVENTIONS.md](./CONVENTIONS.md#infrastructure)).
+### Production stack
+
+A local production build, with no **Nginx/reverse-proxy layer** and no TLS,
+since this project is never hosted publicly (see
+[CONVENTIONS.md](./CONVENTIONS.md#infrastructure) and
+[ADR-014](./docs/adr/014-single-production-image-served-by-express.md)):
+
+```bash
+cp .env.prod.example .env.prod   # then replace every CHANGE_ME
+npm run docker:prod              # build and start in the background
+npm run docker:prod:logs         # follow the logs
+npm run docker:prod:down         # stop it
+```
+
+**Once started:** the app (API and frontend) on <http://localhost:3000>, health
+check on <http://localhost:3000/api/health>.
+
+- **One container serves everything:** the root `Dockerfile` (multi-stage,
+  `node:24-alpine`) builds one image in which the backend serves the built
+  frontend.
+- **Migrations:** the container runs `prisma migrate deploy` before starting the
+  server. A missing pgvector HNSW index then stops it.
+- **Seed:** a one-shot `init` service seeds the database once the app is
+  healthy.
+- **Network:** the app is published on `127.0.0.1` only. PostgreSQL and Redis
+  are not published, and both require the passwords of `.env.prod`.
+- **Swagger:** `/api/docs` is not served in production.
 
 ### Import the DAT catalogs
 
@@ -195,7 +217,7 @@ backend `/health` answer is required.
 | `npm run db:seed`                                    | Seeds the database (safe to replay).                                          |
 | `npm run db:studio`                                  | Opens Prisma Studio.                                                          |
 | `npm run docker:dev` / `:down` / `:reset`            | Starts/stops/resets the dev stack.                                            |
-| `npm run docker:prod` / `:down`                      | **Not implemented yet** (future sprint).                                      |
+| `npm run docker:prod` / `:logs` / `:down`            | Starts/follows/stops the production stack (reads `.env.prod`).                |
 | `./scripts/import-dat.sh` / `scripts\import-dat.ps1` | Imports the `dataset/dat/` catalogs not imported yet (`-F` forces replacing). |
 
 ## Repository structure
@@ -254,7 +276,8 @@ Every change goes through a **Pull Request** into `dev`, approved by a
   the user docs build.
 - **tests & comments** — checks that any backend file added/modified under
   `backend/src/` has a co-located test and is commented.
-- **docker build** — validates `docker-compose.yml` and builds `Dockerfile.dev`.
+- **docker build** — validates `docker-compose.yml` and builds `Dockerfile.dev`
+  and the production `Dockerfile`.
 - **assign reviewer** — automatically requests a review.
 
 _Tests need neither PostgreSQL nor Redis: both are mocked._

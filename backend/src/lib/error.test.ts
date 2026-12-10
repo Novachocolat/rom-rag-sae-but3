@@ -74,6 +74,19 @@ describe('AppError', () => {
       expect(error.message).toBe('This resource already exists')
     })
 
+    it('tooManyRequests() must create a 429 error and include optional details', () => {
+      const error = AppError.tooManyRequests(
+        'RATE_LIMITED',
+        'Too many requests',
+        { retryAfterSeconds: 30 },
+      )
+
+      expect(error.statusCode).toBe(429)
+      expect(error.code).toBe('RATE_LIMITED')
+      expect(error.message).toBe('Too many requests')
+      expect(error.details).toEqual({ retryAfterSeconds: 30 })
+    })
+
     it('serviceUnavailable() must create a 503 error and include optional details', () => {
       const details = { host: 'localhost:11434' }
       const error = AppError.serviceUnavailable(

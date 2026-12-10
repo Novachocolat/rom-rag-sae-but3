@@ -27,14 +27,29 @@ export function startServer(port: number = env.PORT): Server {
   return server
 }
 
-// Avoid starting the server when running tests
-if (env.NODE_ENV !== 'test') {
-  startServer() // Starts the server on the default port when not in test mode
-
-  // Logged loudly, not fatal: the app still works, only similarity search degrades
-  assertHnswIndexPresent().catch((err: unknown) => {
+/**
+ * Checks that the pgvector HNSW index exists. In development a missing index is
+ * only logged: a `prisma migrate dev` may have dropped it, and the app still
+ * works. In production it is fatal: the index comes with the deployed
+ * migrations, so its absence means the database is not in the state they define.
+ */
+export async function checkHnswIndex(
+  nodeEnv: (typeof env)['NODE_ENV'],
+  exit: (code: number) => void = (code) => process.exit(code),
+): Promise<void> {
+  try {
+    await assertHnswIndexPresent()
+  } catch (err) {
     logger.error('HNSW index check failed', {
       stack: err instanceof Error ? err.stack : String(err),
     })
-  })
+    if (nodeEnv === 'production') exit(1)
+  }
+}
+
+// Avoid starting the server when running tests
+if (env.NODE_ENV !== 'test') {
+  // Checked before listening: in production a missing index stops the process
+  // before any request is accepted
+  void checkHnswIndex(env.NODE_ENV).then(() => startServer())
 }

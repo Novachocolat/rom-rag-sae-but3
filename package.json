@@ -38,8 +38,9 @@
     "docker:dev:logs": "docker compose logs -f --tail=20",
     "docker:dev:down": "docker compose down",
     "docker:dev:reset": "docker compose down -v && docker compose up --build",
-    "docker:prod": "docker compose -f docker-compose.prod.yml up --build -d",
-    "docker:prod:down": "docker compose -f docker-compose.prod.yml down"
+    "docker:prod": "docker compose --env-file .env.prod -f docker-compose.prod.yml up --build -d",
+    "docker:prod:logs": "docker compose --env-file .env.prod -f docker-compose.prod.yml logs -f --tail=20",
+    "docker:prod:down": "docker compose --env-file .env.prod -f docker-compose.prod.yml down"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,cjs,mjs}": [

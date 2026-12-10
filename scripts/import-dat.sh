@@ -7,6 +7,8 @@
 #                (deleted, then imported again) instead of skipping them
 # API_URL=http://host:port/api targets another backend, e.g. remote or
 # `npm run dev`: the Docker checks are then skipped.
+# The DAT routes need a session: the script logs in as the seeded demo user
+# (DEMO_USER_PASSWORD of .env), or as DAT_USER_EMAIL / DAT_USER_PASSWORD.
 set -eu
 
 ROOT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
@@ -68,12 +70,38 @@ esac
 
 [ -d "$DAT_DIR" ] || fail "Directory not found: $DAT_DIR"
 
-# 3. Catalogs already imported, to skip (or replace) them
-CATALOG=$(curl -sf --max-time 10 "$API_URL/dat") ||
-  fail "Could not list the imported catalogs (GET $API_URL/dat)."
-
 RESPONSE_FILE=$(mktemp)
-trap 'rm -f "$RESPONSE_FILE"' EXIT
+COOKIE_JAR=$(mktemp)
+trap 'rm -f "$RESPONSE_FILE" "$COOKIE_JAR"' EXIT
+
+# JSON-escapes backslashes and double quotes
+json_escape() {
+  printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+# 3. Log in: every DAT route needs a session cookie
+DAT_USER_EMAIL=${DAT_USER_EMAIL:-demo@example.com}
+if [ -z "${DAT_USER_PASSWORD:-}" ]; then
+  DAT_USER_PASSWORD=$(sed -n 's/^DEMO_USER_PASSWORD=//p' "$ROOT_DIR/.env" 2>/dev/null | tr -d '\r"' | tail -n 1)
+fi
+[ -n "$DAT_USER_PASSWORD" ] ||
+  fail 'No password to log in with: set DEMO_USER_PASSWORD in .env, or DAT_USER_PASSWORD.'
+
+# The body goes through stdin, so the password never shows in the process list
+LOGIN_STATUS=$(printf '{"email":"%s","password":"%s"}' \
+  "$(json_escape "$DAT_USER_EMAIL")" "$(json_escape "$DAT_USER_PASSWORD")" |
+  curl -s -o "$RESPONSE_FILE" -w '%{http_code}' --max-time 10 -c "$COOKIE_JAR" \
+    -H 'Content-Type: application/json' --data @- "$API_URL/auth/login" || true)
+case "$LOGIN_STATUS" in
+  200) ;;
+  401) fail "Login refused for $DAT_USER_EMAIL: run \"npm run db:seed\", or check DEMO_USER_PASSWORD / DAT_USER_PASSWORD." ;;
+  429) fail 'Too many login attempts: wait a few minutes, then retry.' ;;
+  *) fail "Could not log in on $API_URL/auth/login (HTTP $LOGIN_STATUS)." ;;
+esac
+
+# 4. Catalogs already imported, to skip (or replace) them
+CATALOG=$(curl -sf --max-time 10 -b "$COOKIE_JAR" "$API_URL/dat") ||
+  fail "Could not list the imported catalogs (GET $API_URL/dat)."
 
 found=0
 imported=0
@@ -118,8 +146,7 @@ for file in "$DAT_DIR"/*.dat; do
   [ -f "$file" ] || continue
   found=$((found + 1))
   name=$(basename "$file")
-  # JSON-escapes backslashes and double quotes of the file name
-  json_name=$(printf '%s' "$name" | sed 's/\\/\\\\/g; s/"/\\"/g')
+  json_name=$(json_escape "$name")
 
   replacing=0
   if printf '%s' "$CATALOG" | grep -Fq "\"fileName\":\"$json_name\""; then
@@ -131,7 +158,7 @@ for file in "$DAT_DIR"/*.dat; do
     replacing=1
   fi
 
-  # 4. Replacing: the catalogs of the same file name are deleted first, with their entries
+  # 5. Replacing: the catalogs of the same file name are deleted first, with their entries
   if [ "$replacing" -eq 1 ]; then
     printf '  replacing %s... ' "$name"
     # The id is the first field of each catalog, the file name is in the same object
@@ -147,7 +174,7 @@ for file in "$DAT_DIR"/*.dat; do
     for id in $ids; do
       curl_exit=0
       status=$(curl -s -o "$RESPONSE_FILE" -w '%{http_code}' --max-time 30 \
-        -X DELETE "$API_URL/dat/$id") || curl_exit=$?
+        -b "$COOKIE_JAR" -X DELETE "$API_URL/dat/$id") || curl_exit=$?
       case "$status" in
         204) ;;
         000) abort_unreachable "$name" "$curl_exit" deletion ;;
@@ -171,7 +198,7 @@ for file in "$DAT_DIR"/*.dat; do
 
   curl_exit=0
   status=$(curl -s -o "$RESPONSE_FILE" -w '%{http_code}' --max-time 600 \
-    -H 'Content-Type: application/json' \
+    -b "$COOKIE_JAR" -H 'Content-Type: application/json' \
     --data "{\"fileName\":\"$json_name\"}" \
     "$API_URL/dat/import") || curl_exit=$?
 

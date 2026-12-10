@@ -28,6 +28,31 @@ export function startJob(
   return id
 }
 
+// Locks held by the exclusive jobs still running, in memory like the jobs themselves
+const locks = new Set<string>()
+
+/**
+ * Starts `fn` like startJob, unless a job holding the same `lock` is still
+ * running: two batches of one user would otherwise do the same work twice.
+ * @returns The job id, or null when the lock is already held
+ */
+export function startExclusiveJob(
+  lock: string,
+  fn: (signal: AbortSignal) => Promise<unknown>,
+  id?: string,
+): string | null {
+  if (locks.has(lock)) return null
+
+  locks.add(lock)
+  return startJob(async (signal) => {
+    try {
+      return await fn(signal)
+    } finally {
+      locks.delete(lock)
+    }
+  }, id)
+}
+
 // Aborts a running job; false if the id is unknown or the job already ended
 export function cancelJob(id: string): boolean {
   const controller = jobs.get(id)

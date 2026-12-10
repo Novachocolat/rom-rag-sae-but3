@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { cancelJob, startJob } from './job-runner.js'
+import { cancelJob, startExclusiveJob, startJob } from './job-runner.js'
 import { logger } from './logger.js'
 
 vi.mock('./logger.js', () => ({
@@ -67,5 +67,40 @@ describe('job-runner', () => {
     await flush()
 
     expect(cancelJob(id)).toBe(false)
+  })
+})
+
+// Tests for the exclusive variant: one job per lock at a time
+describe('startExclusiveJob', () => {
+  it('refuses a second job on the same lock while the first one runs', async () => {
+    let finish: () => void = () => undefined
+    const first = startExclusiveJob(
+      'batch:user-1',
+      () => new Promise<void>((resolve) => (finish = resolve)),
+    )
+    await flush()
+
+    expect(first).toEqual(expect.any(String))
+    expect(
+      startExclusiveJob('batch:user-1', () => Promise.resolve()),
+    ).toBeNull()
+    // Another lock is independent
+    expect(startExclusiveJob('batch:user-2', () => Promise.resolve())).toEqual(
+      expect.any(String),
+    )
+
+    finish()
+    await flush()
+  })
+
+  it('releases the lock once the job ends, even on failure', async () => {
+    startExclusiveJob('detect:user-1', () => Promise.reject(new Error('boom')))
+    await flush()
+    await flush()
+
+    expect(
+      startExclusiveJob('detect:user-1', () => Promise.resolve(), 'job-7'),
+    ).toBe('job-7')
+    await flush()
   })
 })

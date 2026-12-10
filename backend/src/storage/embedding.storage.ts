@@ -96,6 +96,9 @@ export interface RomPairSimilarity {
  * Cosine similarity of every pair among the given ROMs, most similar first.
  * Each pair appears once (`romA` < `romB`) and a ROM without vector is absent.
  * There is no owner filter: the caller passes ROMs it has already checked.
+ * Its only caller, toCollectionDetail, takes them from getCollectionWithRoms,
+ * which throws COLLECTION_NOT_FOUND for another user's collection first
+ * (tested in collection.routes.test.ts, "ownership").
  */
 export async function getMemberSimilarities(
   romIds: string[],

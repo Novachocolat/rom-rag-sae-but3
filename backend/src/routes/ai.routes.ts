@@ -14,7 +14,9 @@ import type {
 } from '@repo/shared/types'
 import { Router } from 'express'
 import { z } from 'zod'
-import { startJob } from '../lib/job-runner.js'
+import { AppError } from '../lib/error.js'
+import { startExclusiveJob } from '../lib/job-runner.js'
+import { byUser, rateLimit } from '../middleware/rate-limit.middleware.js'
 import { requireAuth } from '../middleware/require-auth.middleware.js'
 import { validate } from '../middleware/validate.middleware.js'
 import {
@@ -32,6 +34,18 @@ import { listProposals } from '../storage/ai-proposal.storage.js'
 export const aiRouter = Router()
 
 const idParamsSchema = z.object({ id: z.uuid() })
+
+// Each background job of a user can be started 6 times per 10 minutes: the
+// concurrency guard stops two runs at once, this one bounds the cadence
+const JOB_RATE_LIMIT = { limit: 6, windowSeconds: 600, key: byUser }
+const identifyBatchRateLimit = rateLimit({
+  name: 'ai-identify-batch',
+  ...JOB_RATE_LIMIT,
+})
+const backfillRateLimit = rateLimit({
+  name: 'ai-embeddings-backfill',
+  ...JOB_RATE_LIMIT,
+})
 
 // Shape of a proposal row joined with its ROM, as returned by ai-proposal.storage
 interface ProposalRow {
@@ -146,20 +160,40 @@ aiRouter.post(
  *           application/json:
  *             schema: { $ref: '#/components/schemas/JobAccepted' }
  *       401: { $ref: '#/components/responses/Unauthorized' }
+ *       409:
+ *         description: A run of the same user is not over yet (IDENTIFICATION_ALREADY_RUNNING)
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ApiError' }
+ *       429: { $ref: '#/components/responses/TooManyRequests' }
  */
 // POST /api/ai/roms/identify-batch: every UNIDENTIFIED ROM, as a background job
-aiRouter.post('/ai/roms/identify-batch', requireAuth, (_req, res, next) => {
-  try {
-    const userId = res.locals.userId as string
-    const jobId = randomUUID()
+aiRouter.post(
+  '/ai/roms/identify-batch',
+  requireAuth,
+  identifyBatchRateLimit,
+  (_req, res, next) => {
+    try {
+      const userId = res.locals.userId as string
+      const jobId = startExclusiveJob(
+        `ai-identify-batch:${userId}`,
+        (signal) => identifyUnidentifiedRoms(userId, signal),
+        randomUUID(),
+      )
+      // A second batch would send the same ROMs to Ollama and pile up duplicate proposals
+      if (!jobId) {
+        throw AppError.conflict(
+          'IDENTIFICATION_ALREADY_RUNNING',
+          'An AI identification batch is already running',
+        )
+      }
 
-    startJob((signal) => identifyUnidentifiedRoms(userId, signal), jobId)
-
-    res.status(202).json({ jobId })
-  } catch (err) {
-    next(err)
-  }
-})
+      res.status(202).json({ jobId })
+    } catch (err) {
+      next(err)
+    }
+  },
+)
 
 /**
  * @openapi
@@ -291,19 +325,40 @@ aiRouter.post(
  *           application/json:
  *             schema: { $ref: '#/components/schemas/JobAccepted' }
  *       401: { $ref: '#/components/responses/Unauthorized' }
+ *       409:
+ *         description: A run of the same user is not over yet (BACKFILL_ALREADY_RUNNING)
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ApiError' }
+ *       429: { $ref: '#/components/responses/TooManyRequests' }
  */
 // POST /api/ai/embeddings/backfill: vectorizes every ROM without a vector, as a background job
-aiRouter.post('/ai/embeddings/backfill', requireAuth, (_req, res, next) => {
-  try {
-    const userId = res.locals.userId as string
-    const jobId = randomUUID()
-    startJob((signal) => backfillEmbeddings(userId, signal), jobId)
+aiRouter.post(
+  '/ai/embeddings/backfill',
+  requireAuth,
+  backfillRateLimit,
+  (_req, res, next) => {
+    try {
+      const userId = res.locals.userId as string
+      const jobId = startExclusiveJob(
+        `ai-embeddings-backfill:${userId}`,
+        (signal) => backfillEmbeddings(userId, signal),
+        randomUUID(),
+      )
+      // A second backfill would embed the same ROMs again, batch for batch
+      if (!jobId) {
+        throw AppError.conflict(
+          'BACKFILL_ALREADY_RUNNING',
+          'An embedding backfill is already running',
+        )
+      }
 
-    res.status(202).json({ jobId })
-  } catch (err) {
-    next(err)
-  }
-})
+      res.status(202).json({ jobId })
+    } catch (err) {
+      next(err)
+    }
+  },
+)
 
 /**
  * @openapi

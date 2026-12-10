@@ -10,7 +10,9 @@ post {
   auth: none
 }
 
-assert {
-  res.status: eq 202
-  res.body.jobId: isString
+tests {
+  // 409 IDENTIFICATION_ALREADY_RUNNING while a previous run of the user is not over
+  test("answers 202, 409", function () {
+    expect([202, 409]).to.include(res.getStatus());
+  });
 }

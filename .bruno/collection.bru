@@ -10,8 +10,12 @@ docs {
 
   1. Set `demoPassword` (DEMO_USER_PASSWORD of `.env`) as a secret of `dev`.
   2. Run `auth/09` (or the whole `auth` folder): every other folder but
-     `health/01` and `dat` reuses that session cookie.
+     `health/01` reuses that session cookie.
   3. Run `rom/01` before `ai` and `collections`: it stores the `romId` they use.
+
+  Login, signup and the AI background jobs are rate limited (429 RATE_LIMITED,
+  see `docs/SECURITY.md`): replaying the `auth` folder many times in a row
+  ends up refused for 15 minutes.
 
   No request alters the seeded data: the collections it modifies are created
   by the `collections` folder itself. The OpenAPI document of the same routes

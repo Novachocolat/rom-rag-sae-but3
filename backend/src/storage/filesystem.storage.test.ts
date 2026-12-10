@@ -8,6 +8,7 @@ import {
   hashFile,
   isLibraryDirectory,
   listSubdirectories,
+  PathTraversalError,
   readFileHead,
   resolveWithinRoot,
   walkDirectory,
@@ -216,6 +217,51 @@ describe('listSubdirectories', () => {
       env.ROM_LIBRARY_ROOT = originalRoot
       await rm(root, { recursive: true, force: true })
     }
+  })
+})
+
+describe('listSubdirectories, hostile paths', () => {
+  it('refuses to list a symlinked directory that leads outside the root', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'library-'))
+    const outside = await mkdtemp(path.join(tmpdir(), 'outside-'))
+    await mkdir(path.join(outside, 'secret'))
+    // A junction needs no admin rights on Windows; the type is ignored elsewhere
+    await symlink(outside, path.join(root, 'escape'), 'junction')
+
+    const originalRoot = env.ROM_LIBRARY_ROOT
+    env.ROM_LIBRARY_ROOT = root
+    try {
+      await expect(listSubdirectories('escape')).rejects.toBeInstanceOf(
+        PathTraversalError,
+      )
+      // The link itself is never offered as a subdirectory either
+      await expect(listSubdirectories('')).resolves.toEqual([])
+    } finally {
+      env.ROM_LIBRARY_ROOT = originalRoot
+      await rm(root, { recursive: true, force: true })
+      await rm(outside, { recursive: true, force: true })
+    }
+  })
+
+  it('still lists a symlinked directory that stays inside the root', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'library-'))
+    await mkdir(path.join(root, 'gb', 'homebrew'), { recursive: true })
+    await symlink(path.join(root, 'gb'), path.join(root, 'alias'), 'junction')
+
+    const originalRoot = env.ROM_LIBRARY_ROOT
+    env.ROM_LIBRARY_ROOT = root
+    try {
+      await expect(listSubdirectories('alias')).resolves.toEqual(['homebrew'])
+    } finally {
+      env.ROM_LIBRARY_ROOT = originalRoot
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('rejects a traversal before touching the disk', async () => {
+    await expect(listSubdirectories('../etc')).rejects.toBeInstanceOf(
+      PathTraversalError,
+    )
   })
 })
 

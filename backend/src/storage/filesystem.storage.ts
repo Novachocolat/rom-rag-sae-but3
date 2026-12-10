@@ -61,20 +61,28 @@ export async function isLibraryDirectory(
 ): Promise<boolean> {
   const absolutePath = resolveWithinRoot(relativePath)
   try {
-    const [realRoot, realTarget] = await Promise.all([
-      realpath(env.ROM_LIBRARY_ROOT),
-      realpath(absolutePath),
-    ])
-    if (
-      realTarget !== realRoot &&
-      !realTarget.startsWith(realRoot + path.sep)
-    ) {
-      return false
-    }
+    const realTarget = await realPathWithinRoot(absolutePath)
+    if (realTarget === null) return false
     return (await stat(realTarget)).isDirectory()
   } catch {
     return false
   }
+}
+
+// resolveWithinRoot only checks the path as written: a symlink inside the
+// library can still lead outside of it, so the real paths are compared too.
+// Returns the real path, or null when it escapes ROM_LIBRARY_ROOT
+async function realPathWithinRoot(
+  absolutePath: string,
+): Promise<string | null> {
+  const [realRoot, realTarget] = await Promise.all([
+    realpath(env.ROM_LIBRARY_ROOT),
+    realpath(absolutePath),
+  ])
+  if (realTarget !== realRoot && !realTarget.startsWith(realRoot + path.sep)) {
+    return null
+  }
+  return realTarget
 }
 
 // Reads the first `length` bytes of a file (fewer if it is shorter), for magic-byte checks.
@@ -236,7 +244,9 @@ export function hashFile(absolutePath: string): Promise<FileHashes> {
 export async function listSubdirectories(
   relativePath: string,
 ): Promise<string[]> {
-  const absolutePath = resolveWithinRoot(relativePath)
+  // Real path check: a symlinked folder must not list what lies outside the library
+  const absolutePath = await realPathWithinRoot(resolveWithinRoot(relativePath))
+  if (absolutePath === null) throw new PathTraversalError(relativePath)
   const dirents = await readdir(absolutePath, { withFileTypes: true })
 
   const subdirectories: string[] = []

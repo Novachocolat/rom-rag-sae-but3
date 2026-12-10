@@ -4,6 +4,7 @@ import type { Mock } from 'vitest'
 import { createApp } from '../app.js'
 import { prisma } from '../lib/prisma.js'
 import { redis } from '../lib/redis.js'
+import { hitRateLimit } from '../storage/rate-limit.storage.js'
 
 vi.mock('../lib/prisma.js', () => ({
   prisma: {
@@ -21,6 +22,9 @@ vi.mock('../lib/redis.js', () => ({
     expire: vi.fn(),
   },
 }))
+
+// The limiter middleware runs for real; only its Redis counter is mocked
+vi.mock('../storage/rate-limit.storage.js', () => ({ hitRateLimit: vi.fn() }))
 
 const NOW = new Date('2026-01-01T00:00:00.000Z')
 
@@ -61,6 +65,7 @@ describe('auth routes', () => {
     // In-memory stand-in for Redis session storage, so a session created by
     // one request (signup/login) can be read back by a later one (/me,
     // logout) within the same test, the way real Redis would behave.
+    vi.mocked(hitRateLimit).mockResolvedValue({ count: 1, resetSeconds: 900 })
     const sessions = new Map<string, string>()
     redisSet.mockImplementation(async (key, value) => {
       sessions.set(String(key), String(value))
@@ -185,6 +190,61 @@ describe('auth routes', () => {
 
       expect(response.status).toBe(401)
       expect(response.body.error.message).toBe('Invalid credentials')
+    })
+
+    it('counts every attempt per IP and per lowercased email', async () => {
+      findUnique.mockResolvedValue(null)
+
+      await request(createApp()).post('/api/auth/login').send({
+        email: 'Ghost@Example.com',
+        password: 'whatever password',
+      })
+
+      expect(hitRateLimit).toHaveBeenCalledWith(
+        expect.stringMatching(/^auth-login-ip:/),
+        900,
+      )
+      expect(hitRateLimit).toHaveBeenCalledWith(
+        'auth-login-email:ghost@example.com',
+        900,
+      )
+    })
+
+    it('answers 429 RATE_LIMITED once too many attempts were made, before checking anything', async () => {
+      vi.mocked(hitRateLimit).mockResolvedValue({
+        count: 21,
+        resetSeconds: 300,
+      })
+
+      const response = await request(createApp()).post('/api/auth/login').send({
+        email: 'player@example.com',
+        password: 'correct horse battery staple',
+      })
+
+      expect(response.status).toBe(429)
+      expect(response.body.error.code).toBe('RATE_LIMITED')
+      expect(response.headers['retry-after']).toBe('300')
+      expect(findUnique).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('POST /api/auth/signup rate limit', () => {
+    it('answers 429 once an IP created too many accounts', async () => {
+      vi.mocked(hitRateLimit).mockResolvedValue({ count: 11, resetSeconds: 60 })
+
+      const response = await request(createApp())
+        .post('/api/auth/signup')
+        .send({
+          email: 'new@example.com',
+          password: 'correct horse battery staple',
+        })
+
+      expect(response.status).toBe(429)
+      expect(hitRateLimit).toHaveBeenCalledWith(
+        expect.stringMatching(/^auth-signup-ip:/),
+        3600,
+      )
+      expect(create).not.toHaveBeenCalled()
     })
   })
 

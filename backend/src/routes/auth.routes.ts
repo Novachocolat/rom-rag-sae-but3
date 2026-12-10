@@ -4,12 +4,13 @@ import type { CookieOptions, Response } from 'express'
 import { env } from '../env.js'
 import { AppError } from '../lib/error.js'
 import { validate } from '../middleware/validate.middleware.js'
+import { byIp, rateLimit } from '../middleware/rate-limit.middleware.js'
 import { requireAuth } from '../middleware/require-auth.middleware.js'
 import {
   createSessionToken,
   hashPassword,
   toPublicUser,
-  verifyPassword,
+  verifyPasswordOrDummy,
 } from '../service/auth.service.js'
 import {
   createUser,
@@ -19,6 +20,33 @@ import {
 import { deleteSession, saveSession } from '../storage/session.storage.js'
 
 export const authRouter = Router()
+
+const FIFTEEN_MINUTES = 15 * 60
+
+// Brute force from one machine: 20 attempts per IP every 15 minutes
+const loginIpRateLimit = rateLimit({
+  name: 'auth-login-ip',
+  limit: 20,
+  windowSeconds: FIFTEEN_MINUTES,
+  key: byIp,
+})
+
+// Brute force on one account from many machines: 10 attempts per email every
+// 15 minutes. Runs after validate, so the email is already lowercased
+const loginEmailRateLimit = rateLimit({
+  name: 'auth-login-email',
+  limit: 10,
+  windowSeconds: FIFTEEN_MINUTES,
+  key: (req) => (req.body as { email?: string }).email,
+})
+
+// Every signup hashes a password: 10 accounts per IP and per hour
+const signupIpRateLimit = rateLimit({
+  name: 'auth-signup-ip',
+  limit: 10,
+  windowSeconds: 60 * 60,
+  key: byIp,
+})
 
 // secure: false because this is a local-only app with no TLS in front of it.
 const SESSION_COOKIE_OPTIONS: CookieOptions = {
@@ -64,10 +92,12 @@ async function startSession(res: Response, userId: string): Promise<void> {
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/ApiError' }
+ *       429: { $ref: '#/components/responses/TooManyRequests' }
  */
 // POST /api/auth/signup: creates the user and logs them in
 authRouter.post(
   '/auth/signup',
+  signupIpRateLimit,
   validate({ body: signupSchema }),
   async (req, res, next) => {
     try {
@@ -118,11 +148,14 @@ authRouter.post(
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/ApiError' }
+ *       429: { $ref: '#/components/responses/TooManyRequests' }
  */
 // POST /api/auth/login: checks the credentials and opens a fresh session
 authRouter.post(
   '/auth/login',
+  loginIpRateLimit,
   validate({ body: loginSchema }),
+  loginEmailRateLimit,
   async (req, res, next) => {
     try {
       const { email, password } = req.body
@@ -133,14 +166,14 @@ authRouter.post(
         'Invalid credentials',
       )
 
+      // An unknown email still costs one Argon2 verification: the response
+      // time must not tell which accounts exist either
       const user = await findUserByEmail(email)
-      if (!user) {
-        next(invalidCredentials)
-        return
-      }
-
-      const valid = await verifyPassword(user.passwordHash, password)
-      if (!valid) {
+      const valid = await verifyPasswordOrDummy(
+        user?.passwordHash ?? null,
+        password,
+      )
+      if (!user || !valid) {
         next(invalidCredentials)
         return
       }

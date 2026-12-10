@@ -63,4 +63,25 @@ describe('createApp', () => {
       'http://localhost:5173',
     )
   })
+
+  // No TLS in front of the app: nothing may push the browser towards HTTPS
+  it('sends the Helmet headers without HSTS nor upgrade-insecure-requests', async () => {
+    const res = await request(createApp()).get('/api/health')
+
+    expect(res.headers['x-content-type-options']).toBe('nosniff')
+    expect(res.headers['content-security-policy']).toContain(
+      "default-src 'self'",
+    )
+    expect(res.headers['content-security-policy']).not.toContain(
+      'upgrade-insecure-requests',
+    )
+    expect(res.headers['strict-transport-security']).toBeUndefined()
+  })
+
+  it('does not serve the frontend outside production', async () => {
+    const res = await request(createApp()).get('/review')
+
+    expect(res.status).toBe(404)
+    expect(res.body.error.code).toBe('ROUTE_NOT_FOUND')
+  })
 })

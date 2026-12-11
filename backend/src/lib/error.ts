@@ -58,6 +58,16 @@ export class AppError extends Error {
     return new AppError(409, code, message, details)
   }
 
+  // 429 - Too Many Requests
+  // Used when a client exceeds a rate limit
+  static tooManyRequests(
+    code: string,
+    message: string,
+    details?: unknown,
+  ): AppError {
+    return new AppError(429, code, message, details)
+  }
+
   // 503 - Service Unavailable
   // Used when a dependency is down (e.g. Ollama)
   static serviceUnavailable(

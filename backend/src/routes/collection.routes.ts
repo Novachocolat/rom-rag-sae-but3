@@ -26,10 +26,11 @@ import type {
   AiProposal,
 } from '../generated/prisma/client.js'
 import { AppError } from '../lib/error.js'
-import { startJob } from '../lib/job-runner.js'
+import { startExclusiveJob } from '../lib/job-runner.js'
 import { logger } from '../lib/logger.js'
 import { prisma } from '../lib/prisma.js'
 import { requireAuth } from '../middleware/require-auth.middleware.js'
+import { aiJobRateLimit } from '../middleware/rate-limit.middleware.js'
 import { validate } from '../middleware/validate.middleware.js'
 import {
   buildGroupingPorts,
@@ -81,11 +82,6 @@ const SOURCE_BY_STAGE: Record<CollectionStage, CollectionSource> = {
   BASE_TITLE: 'DAT_CLONE',
   SEMANTIC: 'AI',
 }
-
-// Users with a detection in progress: a second run started meanwhile would
-// read the same ungrouped ROMs and create every collection twice. In memory,
-// like the job runner itself (see ADR-012).
-const runningDetections = new Set<string>()
 
 // What the grouping prompt stored next to the collection it created
 const groupingPayloadSchema = z.object({
@@ -349,30 +345,32 @@ async function toCollectionProposal(
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/ApiError' }
+ *       429: { $ref: '#/components/responses/TooManyRequests' }
  */
-collectionRouter.post('/collections/detect', requireAuth, (_req, res, next) => {
-  try {
-    const userId = res.locals.userId as string
-    if (runningDetections.has(userId)) {
-      throw AppError.conflict(
-        'DETECTION_ALREADY_RUNNING',
-        'A collection detection is already running',
+collectionRouter.post(
+  '/collections/detect',
+  requireAuth,
+  aiJobRateLimit,
+  (_req, res, next) => {
+    try {
+      const userId = res.locals.userId as string
+      // A second run would read the same ungrouped ROMs and create every collection twice
+      const jobId = startExclusiveJob(`detect:${userId}`, (signal) =>
+        runDetection(userId, signal),
       )
-    }
-
-    runningDetections.add(userId)
-    const jobId = startJob(async (signal) => {
-      try {
-        await runDetection(userId, signal)
-      } finally {
-        runningDetections.delete(userId)
+      if (jobId === null) {
+        throw AppError.conflict(
+          'DETECTION_ALREADY_RUNNING',
+          'A collection detection is already running',
+        )
       }
-    })
-    res.status(202).json({ jobId })
-  } catch (err) {
-    next(err)
-  }
-})
+
+      res.status(202).json({ jobId })
+    } catch (err) {
+      next(err)
+    }
+  },
+)
 
 /**
  * GET /api/collections/duplicates: exact and header duplicates among all the

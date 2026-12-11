@@ -28,6 +28,30 @@ export function startJob(
   return id
 }
 
+// Keys of the exclusive jobs still running, e.g. `detect:<userId>`
+const runningKeys = new Set<string>()
+
+/**
+ * Starts `fn` like startJob, unless a job started with the same `key` is still
+ * running: two runs would read the same rows and do the work twice.
+ * @returns The job id, or null when a job of that key is already running
+ */
+export function startExclusiveJob(
+  key: string,
+  fn: (signal: AbortSignal) => Promise<unknown>,
+): string | null {
+  if (runningKeys.has(key)) return null
+
+  runningKeys.add(key)
+  return startJob(async (signal) => {
+    try {
+      return await fn(signal)
+    } finally {
+      runningKeys.delete(key)
+    }
+  })
+}
+
 // Aborts a running job; false if the id is unknown or the job already ended
 export function cancelJob(id: string): boolean {
   const controller = jobs.get(id)

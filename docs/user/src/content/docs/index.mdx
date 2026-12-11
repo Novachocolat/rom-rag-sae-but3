@@ -1,40 +1,69 @@
 ---
-title: Welcome to Starlight
-description: Get started building your docs site with Starlight.
-template: splash # Remove or comment out this line to display the site sidebar on this page.
+title: ROM RAG
+description: Vos collections de ROMs boostées à l'IA, à portée de clic.
 hero:
-  tagline: Congrats on setting up a new Starlight project!
+  tagline:
+    Consultez votre bibliothèque de ROMs boostée à l'IA en apprenant à
+    l'utiliser pas à pas.
   image:
     file: ../../assets/houston.webp
   actions:
-    - text: Example Guide
-      link: /guides/example/
+    - text: Découvrir ROM RAG
+      link: /rom-rag-sae-but3/guides/decouvrir-rom-rag/
       icon: right-arrow
-    - text: Read the Starlight docs
-      link: https://starlight.astro.build
-      icon: external
+    - text: Premiers pas
+      link: /rom-rag-sae-but3/guides/premiers-pas/
       variant: minimal
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components'
+import { CardGrid, LinkCard } from '@astrojs/starlight/components'
 
-## Next steps
+## Par où commencer ?
 
-<CardGrid stagger>
-  <Card title="Update content" icon="pencil">
-    Edit `src/content/docs/index.mdx` to see this page change.
-  </Card>
-  <Card title="Change page layout" icon="document">
-    Delete `template: splash` in `src/content/docs/index.mdx` to display a
-    sidebar on this page.
-  </Card>
-  <Card title="Add new content" icon="add-document">
-    Add Markdown or MDX files to `src/content/docs` to create new pages.
-  </Card>
-  <Card title="Configure your site" icon="setting">
-    Edit your `sidebar` and other config in `astro.config.mjs`.
-  </Card>
-  <Card title="Read the docs" icon="open-book">
-    Learn more in [the Starlight Docs](https://starlight.astro.build/).
-  </Card>
+<CardGrid>
+  <LinkCard
+    title="Découvrir ROM RAG"
+    description="Ce que fait l'application, et pourquoi elle utilise une IA."
+    href="/rom-rag-sae-but3/guides/decouvrir-rom-rag/"
+  />
+  <LinkCard
+    title="Premiers pas"
+    description="Installer et lancer l'application sur votre ordinateur."
+    href="/rom-rag-sae-but3/guides/premiers-pas/"
+  />
+  <LinkCard
+    title="Où placer mes ROMs ?"
+    description="Le dossier analysé et les consoles prises en charge."
+    href="/rom-rag-sae-but3/guides/ou-placer-mes-roms/"
+  />
+  <LinkCard
+    title="Utiliser l'application"
+    description="Analyser un dossier de ROMs et valider les propositions de l'IA."
+    href="/rom-rag-sae-but3/guides/utiliser-l-application/"
+  />
+</CardGrid>
+
+## Pour aller plus loin
+
+<CardGrid>
+  <LinkCard
+    title="Le jeu de démonstration"
+    description="Les ROMs fournies avec le projet, et ce que vous devriez voir."
+    href="/rom-rag-sae-but3/guides/jeu-de-demonstration/"
+  />
+  <LinkCard
+    title="L'IA dans ROM RAG"
+    description="Quand l'IA intervient, et ce que veut dire sa confiance."
+    href="/rom-rag-sae-but3/guides/l-ia-dans-rom-rag/"
+  />
+  <LinkCard
+    title="Statuts et confiance"
+    description="Tous les badges de l'application, traduits et expliqués."
+    href="/rom-rag-sae-but3/reference/statuts-et-confiance/"
+  />
+  <LinkCard
+    title="Dépannage"
+    description="Les problèmes courants et leurs solutions."
+    href="/rom-rag-sae-but3/reference/depannage/"
+  />
 </CardGrid>

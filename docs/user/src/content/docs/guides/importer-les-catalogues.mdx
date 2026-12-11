@@ -1,0 +1,219 @@
+---
+title: Importer les catalogues
+description:
+  Chargez les catalogues No-Intro pour que ROM RAG puisse reconnaître vos jeux.
+---
+
+import { Aside, FileTree, LinkCard, Steps } from '@astrojs/starlight/components'
+
+Pour reconnaître un jeu, **ROM RAG** compare chaque fichier à des **catalogues
+de référence** : des listes publiées par le projet
+[No-Intro](https://datomatic.no-intro.org/), qui recensent tous les jeux connus
+d'une console. Ces catalogues sont des fichiers `.dat`.
+
+## Un import automatique au démarrage
+
+À chaque lancement de `npm run docker:dev`, l'application **importe
+automatiquement** les catalogues du dossier `dataset/dat` qu'elle ne connaît pas
+encore. Pour une utilisation normale, **vous n'avez donc rien à faire**.
+
+Pour ajouter un catalogue vous-même, deux façons :
+
+- **depuis l'interface**, le plus simple, pour ajouter un catalogue à la fois
+  (voir ci-dessous) ;
+- **avec le script d'import**, pour importer tout le dossier `dataset/dat` d'un
+  coup, **remplacer** un catalogue par une version plus récente (voir
+  [Remplacer un catalogue](#remplacer-un-catalogue)), ou **vérifier** que les
+  catalogues sont bien là quand tous vos jeux restent « non identifiés ».
+
+## Importer depuis l'interface
+
+<Steps>
+
+1. Téléchargez le catalogue `.dat` qui vous intéresse depuis le site
+   [No-Intro](https://datomatic.no-intro.org/). Il peut se trouver n'importe où
+   sur votre ordinateur : inutile de le copier dans `dataset/dat`.
+
+2. Dans l'application, ouvrez **Settings** (réglages) dans le menu de gauche.
+
+3. Dans l'encadré **DAT catalogs** (catalogues DAT), cliquez sur le champ de
+   choix de fichier et sélectionnez votre fichier `.dat`.
+
+4. L'import démarre aussitôt. Un message confirme le résultat, par exemple
+   `Nintendo - Game Boy.dat: 1680 entries imported` (1680 jeux importés).
+
+5. Relancez une **analyse complète** (case **Only new or modified files**
+   décochée) pour que vos jeux déjà analysés profitent du nouveau catalogue
+   (voir
+   [Analyser un dossier](../analyser-un-dossier/#analyse-rapide-ou-complète)).
+
+</Steps>
+
+| Message d'erreur                                | Signification                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------- |
+| `This .dat file has already been imported`      | Ce catalogue (même contenu) est déjà importé : rien à faire.        |
+| `Malformed .dat file` ou `Invalid request data` | Le fichier n'est pas un catalogue No-Intro valide, ou il est abîmé. |
+| `The uploaded file is empty`                    | Le fichier choisi est vide.                                         |
+
+Le fichier ne doit pas dépasser **50 Mo**, ce qui est largement suffisant pour
+les catalogues No-Intro des consoles prises en charge.
+
+<Aside type="caution" title="Seulement pour les consoles prises en charge">
+  Importer le catalogue d'une autre console (par exemple la Nintendo 64) ne
+  suffit pas à faire reconnaître ses jeux : l'analyse ignore les fichiers des
+  consoles qui ne sont pas dans la [liste des consoles prises en
+  charge](../ou-placer-mes-roms/#consoles-et-formats-pris-en-charge).
+</Aside>
+
+## Importer avec le script
+
+### Avant de commencer
+
+- Docker Desktop est **ouvert** sur votre ordinateur.
+- L'application est **lancée** avec `npm run docker:dev` (voir
+  [Premiers pas](../premiers-pas/)).
+- Les catalogues se trouvent dans le dossier `dataset/dat` du projet. Ceux des
+  consoles prises en charge sont déjà fournis :
+
+<FileTree>
+
+- rom-rag-sae-but3
+  - dataset
+    - dat
+      - Nintendo - Game Boy (20260915-022607).dat
+      - Nintendo - Game Boy Advance (20260919-072854).dat
+      - …
+  - scripts
+    - import-dat.ps1 script pour Windows
+    - import-dat.sh script pour macOS et Linux
+
+</FileTree>
+
+## Lancer l'import
+
+<Steps>
+
+1. Le terminal où tourne `npm run docker:dev` est occupé par l'application :
+   ouvrez un **second terminal**, dans le dossier du projet.
+
+2. Copiez-collez la commande correspondant à votre système, puis validez avec la
+   touche Entrée :
+
+   ```powershell title="Windows"
+   powershell -ExecutionPolicy Bypass -File scripts\import-dat.ps1
+   ```
+
+   ```bash title="macOS / Linux"
+   ./scripts/import-dat.sh
+   ```
+
+   Sous Windows, vous pouvez aussi faire un **clic droit** sur le fichier
+   `scripts\import-dat.ps1` dans l'Explorateur, puis choisir **Exécuter avec
+   PowerShell**. La fenêtre reste ouverte à la fin pour vous laisser lire le
+   résultat.
+
+3. Le script affiche une ligne par catalogue, puis un résumé :
+
+   ```text
+   Importing .dat catalogs from .../dataset/dat
+
+     importing Nintendo - Game Boy (20260915-022607).dat... done (1680 entries)
+     skipped   Nintendo - Game Boy Advance (20260919-072854).dat (already imported, use --force to replace it)
+
+   1 imported, 0 replaced, 1 skipped, 0 failed.
+   ```
+
+   - `done` : le catalogue vient d'être importé, avec le nombre de jeux qu'il
+     contient.
+   - `skipped` : le catalogue était déjà importé, il est ignoré. C'est le cas le
+     plus courant, puisque l'application les importe déjà au démarrage.
+   - `failed` : le fichier n'a pas pu être importé (voir
+     [En cas de problème](#en-cas-de-problème)).
+
+</Steps>
+
+<Aside type="tip" title="Vous pouvez le relancer sans crainte">
+  Un catalogue n'est jamais importé deux fois : ceux qui le sont déjà (même nom
+  ou même contenu) sont simplement ignorés. Relancez le script à chaque fois que
+  vous ajoutez un nouveau fichier `.dat` dans `dataset/dat`.
+</Aside>
+
+## Remplacer un catalogue
+
+No-Intro publie régulièrement des versions mises à jour de ses catalogues. Pour
+remplacer un catalogue déjà importé :
+
+<Steps>
+
+1. Remplacez l'ancien fichier `.dat` par le nouveau dans `dataset/dat`, **sous
+   le même nom de fichier**.
+
+2. Lancez le script avec l'option de remplacement :
+
+   ```powershell title="Windows"
+   powershell -ExecutionPolicy Bypass -File scripts\import-dat.ps1 -Force
+   ```
+
+   ```bash title="macOS / Linux"
+   ./scripts/import-dat.sh --force
+   ```
+
+3. Le script affiche `replacing` pour chaque catalogue remplacé, et le résumé
+   final compte les catalogues remplacés (`replaced`).
+
+</Steps>
+
+<Aside type="caution" title="Deux limites à connaître">
+  - Un catalogue qui a **déjà servi à reconnaître des jeux** de votre
+  bibliothèque ne peut pas être remplacé : le script affiche `ROMs still
+  reference this catalog, it cannot be replaced` et le laisse intact. - Si
+  l'import échoue **après** la suppression de l'ancienne version, celle-ci est
+  perdue : corrigez le fichier, puis relancez le script **sans** l'option de
+  remplacement pour l'importer.
+</Aside>
+
+## Ce que vérifie le script
+
+Avant d'importer quoi que ce soit, le script s'assure que :
+
+1. **Docker** est installé et en cours d'exécution ;
+2. l'**application** est démarrée ;
+3. elle **répond** correctement, avec sa base de données disponible ;
+4. il peut **se connecter** : par défaut avec le compte de démonstration
+   (`demo@example.com` et le mot de passe `DEMO_USER_PASSWORD` du fichier
+   `.env`).
+
+Si l'une de ces conditions n'est pas remplie, il s'arrête **sans rien modifier**
+et affiche un message expliquant quoi faire.
+
+## En cas de problème
+
+| Message affiché                         | Que faire ?                                                                   |
+| --------------------------------------- | ----------------------------------------------------------------------------- |
+| `Docker is not installed`               | Installez [Docker Desktop](https://docs.docker.com/get-docker/).              |
+| `Docker is not running`                 | Ouvrez Docker Desktop, puis lancez `npm run docker:dev`.                      |
+| `The backend container is not running`  | L'application n'est pas lancée : `npm run docker:dev`.                        |
+| `The backend does not answer`           | L'application démarre encore : patientez une minute, puis relancez le script. |
+| `PostgreSQL or Redis is down`           | Consultez les journaux avec `npm run docker:dev:logs`.                        |
+| `Wrong credentials for ...`             | Indiquez un compte existant (voir l'encadré ci-dessous).                      |
+| `Too many login attempts`               | Trop d'essais de connexion : patientez 15 minutes, puis relancez le script.   |
+| `failed (HTTP 400: ...)`                | Le fichier n'est pas un catalogue No-Intro valide : remplacez-le.             |
+| `ROMs still reference this catalog`     | Voir [Remplacer un catalogue](#remplacer-un-catalogue).                       |
+| `running scripts is disabled` (Windows) | Utilisez exactement la commande `powershell -ExecutionPolicy Bypass ...`.     |
+
+<Aside type="note" title="Pour les utilisateurs avancés">
+  Le script contacte l'application sur le port défini par `PORT` dans le fichier
+  `.env` (3000 par défaut). Pour viser une autre adresse, définissez la variable
+  d'environnement `API_URL`, par exemple `http://localhost:3001/api`. Pour se
+  connecter avec un autre compte que celui de démonstration, définissez
+  `API_EMAIL` et `API_PASSWORD` (ou passez `-Email` et `-Password` au script
+  PowerShell).
+</Aside>
+
+## Et ensuite ?
+
+<LinkCard
+  title="Utiliser l'application"
+  description="Choisissez un dossier de ROMs, lancez une analyse et validez les propositions de l'IA."
+  href="../utiliser-l-application/"
+/>

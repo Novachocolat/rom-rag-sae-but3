@@ -52,6 +52,25 @@ export function resolveWithinRoot(relativePath: string): string {
 }
 
 /**
+ * Like resolveWithinRoot, but checks the real path of an existing entry, so a
+ * symlink inside the library that points outside of it is rejected as well.
+ * @throws {PathTraversalError} if the real path escapes ROM_LIBRARY_ROOT
+ */
+async function resolveRealWithinRoot(relativePath: string): Promise<string> {
+  const absolutePath = resolveWithinRoot(relativePath)
+  const [realRoot, realTarget] = await Promise.all([
+    realpath(env.ROM_LIBRARY_ROOT),
+    realpath(absolutePath),
+  ])
+
+  if (realTarget !== realRoot && !realTarget.startsWith(realRoot + path.sep)) {
+    throw new PathTraversalError(relativePath)
+  }
+
+  return realTarget
+}
+
+/**
  * Tells whether `relativePath` is an existing directory inside ROM_LIBRARY_ROOT.
  * Compares real paths: a symlink inside the library that points outside of it
  * must not become a scan root.
@@ -59,19 +78,10 @@ export function resolveWithinRoot(relativePath: string): string {
 export async function isLibraryDirectory(
   relativePath: string,
 ): Promise<boolean> {
-  const absolutePath = resolveWithinRoot(relativePath)
+  // A hostile path throws before the disk is touched
+  resolveWithinRoot(relativePath)
   try {
-    const [realRoot, realTarget] = await Promise.all([
-      realpath(env.ROM_LIBRARY_ROOT),
-      realpath(absolutePath),
-    ])
-    if (
-      realTarget !== realRoot &&
-      !realTarget.startsWith(realRoot + path.sep)
-    ) {
-      return false
-    }
-    return (await stat(realTarget)).isDirectory()
+    return (await stat(await resolveRealWithinRoot(relativePath))).isDirectory()
   } catch {
     return false
   }
@@ -233,10 +243,11 @@ export function hashFile(absolutePath: string): Promise<FileHashes> {
 }
 
 // Lists the immediate subdirectories of `relativePath`, for the frontend's folder browser.
+// Throws PathTraversalError for a symlink that leads outside the root, as readdir would follow it
 export async function listSubdirectories(
   relativePath: string,
 ): Promise<string[]> {
-  const absolutePath = resolveWithinRoot(relativePath)
+  const absolutePath = await resolveRealWithinRoot(relativePath)
   const dirents = await readdir(absolutePath, { withFileTypes: true })
 
   const subdirectories: string[] = []

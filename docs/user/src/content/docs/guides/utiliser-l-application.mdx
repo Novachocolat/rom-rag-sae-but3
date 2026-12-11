@@ -1,0 +1,79 @@
+---
+title: Utiliser l'application
+description:
+  Le tour de l'interface de ROM RAG et le parcours complet, de l'analyse d'un
+  dossier à la validation des propositions.
+---
+
+import { Aside, LinkCard, Steps } from '@astrojs/starlight/components'
+
+Une fois connecté (voir [Compte et connexion](../compte-et-connexion/)), voici
+comment s'organise l'application et dans quel ordre l'utiliser.
+
+<Aside type="caution" title="Les catalogues sont-ils importés ?">
+  Sans catalogue, tous vos jeux apparaîtront comme « non identifiés ». Ils sont
+  importés automatiquement au démarrage : en cas de doute, consultez la page
+  [Importer les catalogues](../importer-les-catalogues/).
+</Aside>
+
+## Le tour de l'interface
+
+L'écran est découpé en trois zones.
+
+**Le menu de gauche** donne accès aux cinq pages de l'application :
+
+| Libellé         | Traduction   | À quoi sert cette page ?                                                                   |
+| --------------- | ------------ | ------------------------------------------------------------------------------------------ |
+| **Library**     | Bibliothèque | La liste de tous vos jeux analysés. C'est la page d'accueil.                               |
+| **Collections** | Collections  | Vos jeux regroupés : les différentes versions d'un même jeu, réunies.                      |
+| **Review**      | Revue        | Toutes les propositions de l'IA qui attendent votre décision.                              |
+| **Settings**    | Réglages     | Votre compte, l'état de l'application, l'import de catalogues et les statistiques de l'IA. |
+| **Scan**        | Analyse      | Choisir un dossier et lancer son analyse.                                                  |
+
+**Le bandeau du haut** affiche, à gauche, le voyant **Ollama status** (l'état de
+l'IA, voir [L'IA dans ROM RAG](../l-ia-dans-rom-rag/)) et, à droite, votre nom,
+qui ouvre le menu de déconnexion.
+
+**La zone centrale** affiche la page choisie.
+
+## Le parcours, étape par étape
+
+<Steps>
+
+1. **Analyser un dossier** : ROM RAG parcourt vos fichiers et identifie chaque
+   jeu grâce aux catalogues.
+
+   <LinkCard title="Analyser un dossier" href="../analyser-un-dossier/" />
+
+2. **Parcourir la bibliothèque** : rechercher un jeu, filtrer par console ou par
+   fiabilité de l'identification.
+
+   <LinkCard
+     title="Parcourir la bibliothèque"
+     href="../parcourir-la-bibliotheque/"
+   />
+
+3. **Consulter la fiche d'un jeu** : tout ce que l'application sait d'un
+   fichier, et demander l'aide de l'IA s'il n'est pas reconnu.
+
+   <LinkCard title="La fiche d'un jeu" href="../fiche-d-un-jeu/" />
+
+4. **Regrouper les jeux en collections** : réunir les versions d'un même jeu.
+
+   <LinkCard title="Les collections" href="../collections/" />
+
+5. **Valider les propositions de l'IA** : accepter ou refuser, une par une.
+
+   <LinkCard
+     title="Valider les propositions"
+     href="../valider-les-propositions/"
+   />
+
+</Steps>
+
+<Aside type="note" title="Besoin d'aide ?">
+  Un souci pendant l'installation ou l'utilisation ? Consultez d'abord la page
+  [Dépannage](../../reference/depannage/). Sinon, toutes les informations pour
+  contacter l'équipe sont sur le [dépôt GitHub du
+  projet](https://github.com/Novachocolat/rom-rag-sae-but3).
+</Aside>

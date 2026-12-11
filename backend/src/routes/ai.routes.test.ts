@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../app.js'
 import { OllamaUnavailableError } from '../client/ollama/ollama.error.js'
 import { env } from '../env.js'
-import { startJob } from '../lib/job-runner.js'
+import { startExclusiveJob } from '../lib/job-runner.js'
 import { redis } from '../lib/redis.js'
 import {
   identifyStoredRom,
@@ -19,9 +19,9 @@ vi.mock('../service/embedding.service.js', () => ({
   getEmbeddingStatus: vi.fn(),
 }))
 vi.mock('../lib/redis.js', () => ({
-  redis: { get: vi.fn(), expire: vi.fn() },
+  redis: { get: vi.fn(), expire: vi.fn(), incr: vi.fn(), ttl: vi.fn() },
 }))
-vi.mock('../lib/job-runner.js', () => ({ startJob: vi.fn() }))
+vi.mock('../lib/job-runner.js', () => ({ startExclusiveJob: vi.fn() }))
 vi.mock('../service/ai-identification.service.js', () => ({
   identifyStoredRom: vi.fn(),
   identifyUnidentifiedRoms: vi.fn(),
@@ -76,6 +76,7 @@ describe('AI routes', () => {
     vi.resetAllMocks()
     vi.mocked(redis.get).mockResolvedValue('user-1')
     vi.mocked(redis.expire).mockResolvedValue(1)
+    vi.mocked(redis.incr).mockResolvedValue(1)
   })
 
   describe('POST /api/ai/roms/:id/identify', () => {
@@ -149,20 +150,33 @@ describe('AI routes', () => {
 
   describe('POST /api/ai/roms/identify-batch', () => {
     it('starts a background job and answers 202 with its id', async () => {
+      vi.mocked(startExclusiveJob).mockReturnValue('job-1')
+
       const response = await request(createApp())
         .post('/api/ai/roms/identify-batch')
         .set('Cookie', AUTH_COOKIE)
 
       expect(response.status).toBe(202)
-      expect(response.body.jobId).toMatch(/^[0-9a-f-]{36}$/)
-      expect(startJob).toHaveBeenCalledWith(
+      expect(response.body).toEqual({ jobId: 'job-1' })
+      expect(startExclusiveJob).toHaveBeenCalledWith(
+        'identify-batch:user-1',
         expect.any(Function),
-        response.body.jobId,
       )
     })
 
+    it('answers 409 while a batch of the same user is running', async () => {
+      vi.mocked(startExclusiveJob).mockReturnValue(null)
+
+      const response = await request(createApp())
+        .post('/api/ai/roms/identify-batch')
+        .set('Cookie', AUTH_COOKIE)
+
+      expect(response.status).toBe(409)
+      expect(response.body.error.code).toBe('IDENTIFICATION_ALREADY_RUNNING')
+    })
+
     it('runs the batch for the authenticated user only', async () => {
-      vi.mocked(startJob).mockImplementation((fn) => {
+      vi.mocked(startExclusiveJob).mockImplementation((_key, fn) => {
         void fn(new AbortController().signal)
         return 'job'
       })
@@ -337,13 +351,43 @@ describe('AI routes', () => {
 
   describe('embeddings', () => {
     it('POST /api/ai/embeddings/backfill starts a job and answers 202', async () => {
+      vi.mocked(startExclusiveJob).mockReturnValue('job-1')
+
       const response = await request(createApp())
         .post('/api/ai/embeddings/backfill')
         .set('Cookie', AUTH_COOKIE)
 
       expect(response.status).toBe(202)
-      expect(response.body.jobId).toEqual(expect.any(String))
-      expect(startJob).toHaveBeenCalledTimes(1)
+      expect(response.body).toEqual({ jobId: 'job-1' })
+      expect(startExclusiveJob).toHaveBeenCalledWith(
+        'backfill:user-1',
+        expect.any(Function),
+      )
+    })
+
+    it('POST /api/ai/embeddings/backfill answers 429 past 10 AI jobs a minute', async () => {
+      vi.mocked(redis.incr).mockResolvedValue(11)
+      vi.mocked(redis.ttl).mockResolvedValue(42)
+
+      const response = await request(createApp())
+        .post('/api/ai/embeddings/backfill')
+        .set('Cookie', AUTH_COOKIE)
+
+      expect(response.status).toBe(429)
+      expect(response.headers['retry-after']).toBe('42')
+      expect(redis.incr).toHaveBeenCalledWith('ratelimit:ai-job:user-1')
+      expect(startExclusiveJob).not.toHaveBeenCalled()
+    })
+
+    it('POST /api/ai/embeddings/backfill answers 409 while one is running', async () => {
+      vi.mocked(startExclusiveJob).mockReturnValue(null)
+
+      const response = await request(createApp())
+        .post('/api/ai/embeddings/backfill')
+        .set('Cookie', AUTH_COOKIE)
+
+      expect(response.status).toBe(409)
+      expect(response.body.error.code).toBe('BACKFILL_ALREADY_RUNNING')
     })
 
     it('rejects an unauthenticated request', async () => {

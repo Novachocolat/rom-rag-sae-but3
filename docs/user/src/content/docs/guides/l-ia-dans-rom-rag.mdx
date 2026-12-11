@@ -1,0 +1,128 @@
+---
+title: L'IA dans ROM RAG
+description:
+  Quand l'IA intervient, comment savoir si elle est disponible, ce que veut dire
+  sa confiance et pourquoi certaines réponses sont écartées.
+---
+
+import { Aside, Card, CardGrid, LinkCard } from '@astrojs/starlight/components'
+
+**ROM RAG** utilise une intelligence artificielle, mais **le moins possible** :
+tout ce qui peut être vérifié avec un catalogue l'est sans elle. L'IA n'est
+qu'un **assistant** dont les réponses sont toujours présentées comme des
+hypothèses.
+
+## Quand l'IA intervient-elle ?
+
+<CardGrid>
+  <Card title="Sans IA" icon="approve-check-circle">
+    - L'analyse d'un dossier. - L'identification par les catalogues. - Les
+    collections « Catalog ». - La recherche et les filtres. - L'acceptation ou
+    le refus d'une proposition.
+  </Card>
+  <Card title="Avec IA" icon="puzzle">
+    - Le bouton **Identify with AI** d'une fiche, pour un jeu inconnu. - Le
+    troisième temps de **Detect collections**, pour les jeux qui se ressemblent.
+  </Card>
+</CardGrid>
+
+L'IA fonctionne sur un serveur appelé **Ollama**, qui fait tourner deux
+**modèles** : l'un rédige les propositions, l'autre mesure la ressemblance entre
+les jeux.
+
+## Le voyant « Ollama status »
+
+En haut à gauche de l'écran, le voyant **Ollama status** indique en permanence
+si l'IA est joignable. Il se met à jour tout seul, toutes les dix secondes.
+
+| Voyant           | Libellé         | Signification          |
+| ---------------- | --------------- | ---------------------- |
+| Gris, clignotant | **Checking…**   | Vérification en cours. |
+| Vert             | **Available**   | L'IA est disponible.   |
+| Rouge            | **Unavailable** | L'IA est injoignable.  |
+
+Survolez le voyant pour lire une explication. La page **Settings** donne
+davantage de détails dans l'encadré **Stack status** (état de chaque partie de
+l'application).
+
+## Quand l'IA est indisponible
+
+L'application **continue de fonctionner** : seules les actions qui ont besoin de
+l'IA sont mises en pause.
+
+- Le bouton **Identify with AI** est **grisé**. Survolez-le pour lire la raison
+  : « Ollama is unreachable: AI actions are disabled until it is back. The rest
+  of the app keeps working. »
+- **Detect collections** fonctionne encore, mais seulement avec les catalogues
+  (les deux premiers temps).
+- Vous pouvez toujours **accepter ou refuser** les propositions déjà faites.
+
+Dès que l'IA revient, le voyant repasse au vert et les boutons se réactivent,
+sans recharger la page. Pour les causes possibles, voir
+[Dépannage](../../reference/depannage/#lia-est-indisponible).
+
+## Ce que veut dire la confiance
+
+Chaque proposition de l'IA est accompagnée d'un **score de confiance** entre 0
+et 1, affiché sous forme de jauge :
+
+| Niveau     | Score         | Couleur |
+| ---------- | ------------- | ------- |
+| **Low**    | moins de 0,5  | Rouge   |
+| **Medium** | de 0,5 à 0,75 | Orange  |
+| **High**   | plus de 0,75  | Vert    |
+
+<Aside type="caution" title="Une confiance élevée n'est pas une preuve">
+  Ce score est **l'estimation de l'IA elle-même** : une IA peut se tromper en
+  étant très sûre d'elle. Seule une identification par catalogue (badge vert)
+  est vérifiée. C'est pour cela que chaque proposition attend votre accord.
+</Aside>
+
+Petit bonus : si le titre proposé par l'IA existe dans un catalogue, sa
+confiance est augmentée de 0,1. La carte le signale alors en petit (« adjusted
+because the title exists in an imported catalog »).
+
+## Pourquoi une proposition est écartée
+
+Avant de vous montrer une réponse, ROM RAG la contrôle. Elle est **écartée
+automatiquement** (état **Discarded automatically**), sans jamais vous être
+proposée, dans deux cas.
+
+**1. Sa confiance est trop basse.** En dessous de **0,75**, la réponse est jugée
+trop hasardeuse pour vous faire perdre du temps.
+
+**2. Elle est incohérente.** La carte affiche alors l'encadré rouge **Coherence
+checks failed** (contrôles de cohérence échoués), avec la liste des problèmes.
+Par exemple :
+
+- aucun titre, ou un titre de plus de 200 caractères ;
+- une console inconnue, ou qui ne correspond pas à l'extension du fichier (un
+  jeu Game Boy pour un fichier `.nes`) ;
+- une année de sortie avant 1970 ou dans le futur ;
+- une langue inconnue.
+
+Les réponses écartées restent visibles dans l'**historique des propositions** de
+la fiche du jeu, pour comprendre ce qui s'est passé.
+
+## La mémoire de l'IA (le cache)
+
+Pour gagner du temps, ROM RAG **garde en mémoire pendant 24 heures** chaque
+réponse de l'IA. Si vous redemandez l'identification d'un même jeu dans ce
+délai, la réponse arrive instantanément, mais elle est **identique** à la
+précédente. Le bas de la carte l'indique : **Cache: yes**.
+
+## Transparence
+
+Chaque proposition indique, en petit, **quel modèle** a répondu, avec **quelles
+instructions** (le « prompt » et sa version), **combien de temps** il a mis et
+s'il venait du cache. La page **Settings**, encadré **AI infrastructure**,
+récapitule la configuration de l'IA et ses performances (nombre de réponses,
+durée moyenne, taux de réponses venant du cache, erreurs).
+
+## Et ensuite ?
+
+<LinkCard
+  title="Statuts et confiance"
+  description="Tous les badges de l'application, traduits et expliqués."
+  href="../../reference/statuts-et-confiance/"
+/>

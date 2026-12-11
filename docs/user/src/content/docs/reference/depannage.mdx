@@ -1,0 +1,205 @@
+---
+title: Dépannage
+description:
+  Les problèmes les plus courants, à l'installation comme à l'utilisation, et
+  comment les résoudre.
+---
+
+import { Aside } from '@astrojs/starlight/components'
+
+Avant tout, un réflexe utile : ouvrez **Settings** dans le menu de gauche.
+L'encadré **Stack status** (état de l'application) indique si chaque partie
+fonctionne : `up` (en marche), `down` (en panne) ou `checking…` (vérification en
+cours).
+
+| Ligne        | Rôle                                        | Si elle est `down`                                                                                 |
+| ------------ | ------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `backend`    | Le cœur de l'application                    | Plus rien ne fonctionne : voir [la page ne charge pas](#la-page-ne-saffiche-pas-ou-reste-blanche). |
+| `postgresql` | La base de données (vos jeux, vos comptes)  | Plus rien ne fonctionne : relancez l'application.                                                  |
+| `redis`      | La mémoire rapide (connexions, progression) | Connexion et analyses impossibles : relancez l'application.                                        |
+| `ollama`     | L'IA                                        | Seules les actions de l'IA sont en pause : voir [l'IA est indisponible](#lia-est-indisponible).    |
+
+## Au démarrage
+
+### La page ne s'affiche pas ou reste blanche
+
+Au premier lancement, `npm run docker:dev` prépare beaucoup de choses
+(téléchargements, base de données, import des catalogues) avant de démarrer
+l'interface. Cela peut prendre **plusieurs minutes**.
+
+- Vérifiez que **Docker Desktop est ouvert**.
+- Vérifiez que le terminal où vous avez lancé `npm run docker:dev` est
+  **toujours ouvert** et ne montre pas d'erreur en rouge.
+- Patientez une à deux minutes, puis rechargez la page `http://localhost:5173`.
+
+### Le port 5173 est déjà utilisé
+
+Le terminal affiche une erreur contenant `port is already allocated` ou
+`address already in use` : un autre logiciel utilise déjà l'adresse de ROM RAG.
+
+1. Fermez l'autre logiciel s'il s'agit d'une ancienne instance de ROM RAG
+   (`npm run docker:dev:down`), puis relancez.
+2. Sinon, ouvrez le fichier `.env` et remplacez `5173` par un autre nombre (par
+   exemple `5174`) dans les lignes `FRONTEND_PORT` et `CORS_ORIGIN`, puis
+   relancez `npm run docker:dev`. L'adresse devient `http://localhost:5174`.
+
+Même principe pour la documentation (`DOCS_USER_PORT`, 4321), le serveur
+(`PORT`, 3000), la base de données (`POSTGRES_PORT`, 5433) et Redis
+(`REDIS_PORT`, 6379).
+
+### Je suis renvoyé vers la page de connexion
+
+Votre connexion a expiré (après 7 jours sans utilisation), ou la base a été
+remise à zéro. Reconnectez-vous ; si votre compte n'existe plus, recréez-le.
+Voir [Compte et connexion](../../guides/compte-et-connexion/).
+
+## Pendant l'utilisation
+
+### Mes jeux n'apparaissent pas
+
+- Vos fichiers sont-ils bien dans le **dossier de ROMs** ? C'est `dataset/roms`
+  par défaut, ou le dossier indiqué par `ROM_HOST_DIR` dans le fichier `.env`.
+  Voir [Où placer mes ROMs ?](../../guides/ou-placer-mes-roms/).
+- Avez-vous modifié `ROM_HOST_DIR` ? Vérifiez le chemin (avec des `/`, même sous
+  Windows) et **relancez l'application** : la modification n'est prise en compte
+  qu'au redémarrage. Dans **Scan**, la racine `/` doit montrer les sous-dossiers
+  de votre dossier.
+- Leur extension est-elle prise en charge ? Les archives `.zip` doivent être
+  décompressées.
+- Avez-vous **relancé une analyse** après les avoir ajoutés ?
+- La bibliothèque affiche **20 jeux par page** : utilisez les boutons **Next**
+  et **Previous** sous le tableau, la recherche **Find…** ou les filtres.
+
+### Des jeux supprimés ou d'un ancien dossier sont toujours affichés
+
+C'est une limite actuelle : l'analyse ajoute et met à jour les jeux, mais ne
+retire jamais de la bibliothèque ceux dont le fichier a disparu. Pour repartir
+d'une bibliothèque propre, voir [Repartir de zéro](#repartir-de-zéro).
+
+### L'analyse se termine tout de suite avec « 0 / 0 files »
+
+La case **Only new or modified files** était cochée et aucun fichier n'a changé
+depuis la dernière analyse : il n'y avait rien à faire. Décochez la case pour
+tout réanalyser. Voir
+[Analyser un dossier](../../guides/analyser-un-dossier/#analyse-rapide-ou-complète).
+
+### Tous les jeux sont « Unidentified »
+
+Les catalogues ne sont probablement pas importés. Ils le sont normalement
+automatiquement au démarrage ; vous pouvez le vérifier, et en importer depuis
+**Settings** > **DAT catalogs** ou avec le script, en suivant
+[Importer les catalogues](../../guides/importer-les-catalogues/). Relancez
+ensuite une analyse **complète** (case **Only new or modified files** décochée)
+: l'analyse rapide sauterait les jeux déjà analysés.
+
+Si seuls **certains** jeux sont « Unidentified », c'est normal : ils sont
+absents des catalogues (copie abîmée, jeu amateur…). Demandez l'aide de l'IA
+depuis leur fiche.
+
+### Un fichier vide ou incomplet apparaît comme inconnu
+
+C'est **normal**. Un fichier abîmé ne correspond à aucun catalogue : il apparaît
+comme **Unidentified**, ou est compté dans **errors** pendant l'analyse s'il est
+illisible. Il ne bloque jamais l'analyse des autres fichiers. Le
+[jeu de démonstration](../../guides/jeu-de-demonstration/) en contient deux
+exprès.
+
+### L'IA est indisponible
+
+Le voyant **Ollama status** est rouge (**Unavailable**) et le bouton **Identify
+with AI** est grisé.
+
+<Aside
+  type="caution"
+  title="Le serveur d'IA n'est joignable que depuis le réseau de l'université"
+>
+  Par défaut, ROM RAG utilise un serveur d'IA installé sur le **réseau interne
+  de l'université**. Depuis chez vous ou un autre réseau, il est injoignable :
+  c'est la cause la plus fréquente.
+</Aside>
+
+Que faire :
+
+- Connectez-vous au réseau de l'université, puis attendez une dizaine de
+  secondes : le voyant repasse au vert tout seul.
+- Si vous avez installé [Ollama](https://ollama.com/) sur votre propre
+  ordinateur, remplacez la ligne `OLLAMA_BASE_URL` du fichier `.env` par
+  `OLLAMA_BASE_URL=http://host.docker.internal:11434`, puis relancez
+  l'application.
+- En attendant, le reste de l'application fonctionne normalement : analyse,
+  bibliothèque, collections par catalogue, validation des propositions déjà
+  faites.
+
+### « The model took too long to answer »
+
+L'IA a mis trop de temps à répondre (plus de deux minutes), souvent parce que le
+serveur est très sollicité. **Réessayez un peu plus tard.** Aucune proposition
+n'a été créée, rien n'est perdu.
+
+### « The configured model is not installed on the Ollama server »
+
+Le serveur d'IA répond, mais le modèle attendu n'y est pas installé. Ce n'est
+pas un problème de votre côté : prévenez l'équipe technique.
+
+### L'IA a répondu, mais sa proposition a été écartée
+
+Ce n'est pas une panne : la réponse n'était pas assez sûre, ou elle était
+incohérente. Voir
+[Pourquoi une proposition est écartée](../../guides/l-ia-dans-rom-rag/#pourquoi-une-proposition-est-écartée).
+
+### Aucune collection « AI » n'apparaît
+
+La détection par l'IA a besoin d'une étape préalable qui ne peut pas encore être
+lancée depuis l'interface (voir
+[Les collections](../../guides/collections/#comment-rom-rag-regroupe-les-jeux)).
+Les collections **Catalog** fonctionnent, elles, normalement.
+
+## Les catalogues
+
+### Messages du script d'import
+
+| Message affiché                                            | Que faire ?                                                                                       |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `Docker is not installed`                                  | Installez [Docker Desktop](https://docs.docker.com/get-docker/).                                  |
+| `Docker is not running`                                    | Ouvrez Docker Desktop, puis lancez `npm run docker:dev`.                                          |
+| `The backend container is not running`                     | L'application n'est pas lancée : `npm run docker:dev`.                                            |
+| `The backend does not answer`                              | L'application démarre encore : patientez une minute, puis relancez le script.                     |
+| `PostgreSQL or Redis is down`                              | Consultez les journaux avec `npm run docker:dev:logs`.                                            |
+| `skipped (already imported, use --force to replace it)`    | Ce catalogue est déjà importé : rien à faire, sauf si vous voulez le remplacer (voir ci-dessous). |
+| `failed (HTTP 400: ...)`                                   | Le fichier n'est pas un catalogue No-Intro valide : remplacez-le.                                 |
+| `ROMs still reference this catalog, it cannot be replaced` | Voir [Mettre à jour un catalogue](#mettre-à-jour-un-catalogue).                                   |
+| `running scripts is disabled` (Windows)                    | Utilisez exactement la commande `powershell -ExecutionPolicy Bypass ...`.                         |
+
+### Mettre à jour un catalogue
+
+Pour remplacer un catalogue déjà importé par une version plus récente du même
+fichier, relancez le script avec l'option de remplacement. Voir
+[Remplacer un catalogue](../../guides/importer-les-catalogues/#remplacer-un-catalogue).
+
+<Aside type="caution" title="Limite">
+  Un catalogue qui a déjà servi à reconnaître des jeux de votre bibliothèque
+  **ne peut pas être remplacé** : le script l'indique et le laisse intact.
+</Aside>
+
+## Repartir de zéro
+
+Si plus rien ne fonctionne, ou pour retrouver une application vierge :
+
+```bash
+npm run docker:dev:reset
+```
+
+<Aside type="danger" title="Toutes vos données seront effacées">
+  Cette commande **supprime définitivement** les comptes, les analyses, les
+  propositions validées ou refusées et les collections. Vos **fichiers de
+  ROMs**, eux, ne sont **jamais** touchés, et les catalogues sont réimportés
+  automatiquement au redémarrage. Il faudra recréer votre compte et relancer une
+  analyse.
+</Aside>
+
+## Toujours bloqué ?
+
+Consultez les journaux de l'application avec `npm run docker:dev:logs`, puis
+contactez l'équipe du projet via le
+[dépôt GitHub](https://github.com/Novachocolat/rom-rag-sae-but3), en joignant le
+message d'erreur.

@@ -1,0 +1,133 @@
+---
+title: Premiers pas
+description: Comment installer et lancer ROM RAG, étape par étape.
+---
+
+import { Aside, LinkCard, Steps } from '@astrojs/starlight/components'
+
+Voici comment installer l'application et la lancer pour la première fois. Pas
+besoin de connaissances techniques : suivez les étapes une par une, chaque mot
+technique est expliqué au fur et à mesure.
+
+## Pré-requis
+
+Trois logiciels gratuits sont nécessaires. Ils s'installent **une seule fois**,
+comme n'importe quel autre logiciel :
+
+- **[Docker Desktop](https://docs.docker.com/get-docker/)** : il fait tourner
+  **ROM RAG** à votre place, comme une **boîte** qui contient déjà tout ce dont
+  l'application a besoin pour démarrer. Choisissez votre système d'exploitation
+  sur la page de téléchargement.
+- **[Node.js](https://nodejs.org/)** (version 22 ou plus récente) : il fournit
+  la commande `npm`, qui sert à lancer et arrêter l'application.
+- **[Git](https://git-scm.com/)** : il sert uniquement à **télécharger le
+  projet** sur votre machine.
+
+<Aside type="caution" title="Ouvrez Docker Desktop avant de commencer">
+  Docker Desktop doit être **lancé** (son icône apparaît près de l'horloge) à
+  chaque fois que vous voulez utiliser ROM RAG, pas seulement installé.
+</Aside>
+
+## Installer et lancer ROM RAG
+
+<Steps>
+
+1. **Récupérer le projet sur votre machine**
+
+   {/* TODO: Proposer une alternative sans Git */}
+
+   Choisissez un dossier où télécharger le projet, puis ouvrez un **terminal**
+   dans ce dossier. Copiez-collez les lignes ci-dessous une par une, en appuyant
+   sur « Entrée » après chacune :
+
+   ```bash
+   git clone https://github.com/Novachocolat/rom-rag-sae-but3.git
+   cd rom-rag-sae-but3
+   ```
+
+   La première ligne télécharge le projet depuis la plateforme en ligne
+   **GitHub**. La seconde vous place à l'intérieur du projet, pour que les
+   instructions suivantes s'appliquent au bon endroit.
+
+2. **Créer le fichier de réglages**
+
+   Lancez la commande correspondant à votre système :
+
+   ```powershell title="Windows"
+   Copy-Item .env.example .env
+   ```
+
+   ```bash title="macOS / Linux"
+   cp .env.example .env
+   ```
+
+   Cette ligne crée une copie du fichier qui contient la configuration du
+   projet. Pour un premier essai, vous n'avez **rien à modifier** dedans : les
+   réglages fournis par défaut suffisent.
+
+3. **Lancer l'application**
+
+   ```bash
+   npm run docker:dev
+   ```
+
+   Cette ligne démarre l'application dans son ensemble. La toute première fois,
+   cela peut prendre plusieurs minutes, le temps de télécharger tout ce dont le
+   projet a besoin. Les fois suivantes seront beaucoup plus rapides.
+
+   <Aside type="caution">
+     Laissez cette fenêtre de terminal ouverte : c'est là que tourne
+     l'application. La fermer revient à éteindre ROM RAG.
+   </Aside>
+
+   Pendant ce démarrage, l'application **importe automatiquement les catalogues
+   de jeux** fournis avec le projet : vous n'avez rien à faire. Les détails sont
+   sur la page [Importer les catalogues](../importer-les-catalogues/).
+
+4. **Ouvrir l'application dans votre navigateur**
+
+   Ouvrez votre navigateur habituel (Chrome, Firefox, Edge…) et tapez cette
+   adresse dans la barre d'adresse :
+
+   ```text
+   http://localhost:5173
+   ```
+
+   Après quelques secondes lors du premier démarrage, vous arrivez sur la page
+   de connexion de **ROM RAG**. Si la page reste blanche, l'application n'a pas
+   fini de démarrer : patientez une minute, puis rechargez la page.
+
+5. **Vous connecter**
+
+   Pour un premier essai, utilisez le compte de démonstration :
+   `demo@example.com`, avec le mot de passe `DemoPassword1234`. Vous pouvez
+   aussi créer votre propre compte. Tout est expliqué sur la page
+   [Compte et connexion](../compte-et-connexion/).
+
+</Steps>
+
+## Arrêter l'application proprement
+
+Quand vous avez terminé, ouvrez un **second terminal** dans le dossier du projet
+et tapez :
+
+```bash
+npm run docker:dev:down
+```
+
+Cela éteint proprement l'application. Vous pouvez ensuite fermer le premier
+terminal.
+
+<Aside type="tip" title="Rien n'est perdu">
+  Vos données et les catalogues importés sont conservés. La prochaine fois, il
+  vous suffit de refaire l'étape 3 (`npm run docker:dev`) dans le même dossier,
+  puis de rouvrir votre navigateur à l'étape 4.
+</Aside>
+
+## Et ensuite ?
+
+<LinkCard
+  title="Où placer mes ROMs ?"
+  description="Le dossier que ROM RAG analyse et les consoles prises en charge."
+  href="../ou-placer-mes-roms/"
+/>

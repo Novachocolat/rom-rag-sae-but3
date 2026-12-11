@@ -3,6 +3,7 @@ import {
   createSessionToken,
   hashPassword,
   toPublicUser,
+  verifyDummyPassword,
   verifyPassword,
 } from './auth.service.js'
 
@@ -41,6 +42,13 @@ describe('auth.service', () => {
       ])
 
       expect(first).not.toBe(second)
+    })
+  })
+
+  describe('verifyDummyPassword', () => {
+    it('always fails, whatever the password', async () => {
+      await expect(verifyDummyPassword('any password')).resolves.toBe(false)
+      await expect(verifyDummyPassword('')).resolves.toBe(false)
     })
   })
 

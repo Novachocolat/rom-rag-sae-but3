@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { cancelJob, startJob } from './job-runner.js'
+import { cancelJob, startExclusiveJob, startJob } from './job-runner.js'
 import { logger } from './logger.js'
 
 vi.mock('./logger.js', () => ({
@@ -67,5 +67,45 @@ describe('job-runner', () => {
     await flush()
 
     expect(cancelJob(id)).toBe(false)
+  })
+
+  describe('startExclusiveJob', () => {
+    it('refuses a second job of the same key while the first runs', async () => {
+      let finish: () => void = () => undefined
+      const first = startExclusiveJob(
+        'detect:user-1',
+        () => new Promise<void>((resolve) => (finish = resolve)),
+      )
+      await flush()
+
+      expect(first).toEqual(expect.any(String))
+      expect(startExclusiveJob('detect:user-1', () => Promise.resolve())).toBe(
+        null,
+      )
+
+      finish()
+      await flush()
+      expect(
+        startExclusiveJob('detect:user-1', () => Promise.resolve()),
+      ).toEqual(expect.any(String))
+    })
+
+    it('runs jobs of different keys side by side', () => {
+      const never = () => new Promise<void>(() => {})
+
+      expect(startExclusiveJob('backfill:user-1', never)).not.toBeNull()
+      expect(startExclusiveJob('backfill:user-2', never)).not.toBeNull()
+    })
+
+    it('releases the key after a failure as well', async () => {
+      startExclusiveJob('identify:user-1', () =>
+        Promise.reject(new Error('boom')),
+      )
+      await flush()
+
+      expect(
+        startExclusiveJob('identify:user-1', () => Promise.resolve()),
+      ).not.toBeNull()
+    })
   })
 })

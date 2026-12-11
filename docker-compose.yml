@@ -95,8 +95,10 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
       CHOKIDAR_USEPOLLING: 'true'
       CHOKIDAR_INTERVAL: '300'
+    # Local only by default: BIND_ADDRESS=0.0.0.0 opens the app to the network
+    # (demo from another machine)
     ports:
-      - '${PORT:-3000}:${PORT:-3000}'
+      - '${BIND_ADDRESS:-127.0.0.1}:${PORT:-3000}:${PORT:-3000}'
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     volumes:
@@ -129,7 +131,7 @@ services:
       CHOKIDAR_USEPOLLING: 'true'
       CHOKIDAR_INTERVAL: '300'
     ports:
-      - '${FRONTEND_PORT:-5173}:5173'
+      - '${BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-5173}:5173'
     volumes: *dev-volumes
     depends_on:
       init:
@@ -144,7 +146,7 @@ services:
       CHOKIDAR_USEPOLLING: 'true'
       CHOKIDAR_INTERVAL: '300'
     ports:
-      - '${DOCS_USER_PORT:-4321}:4321'
+      - '${BIND_ADDRESS:-127.0.0.1}:${DOCS_USER_PORT:-4321}:4321'
     volumes: *dev-volumes
     depends_on:
       init:

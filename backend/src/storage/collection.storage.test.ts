@@ -212,6 +212,20 @@ describe('collection.storage', () => {
       ).rejects.toMatchObject({ statusCode: 400, code: 'INVALID_MERGE' })
     })
 
+    it('writes nothing when the source is a collection of someone else', async () => {
+      vi.mocked(prisma.collection.findFirst)
+        .mockResolvedValueOnce({ id: 'c1', userId: 'user-1' } as never)
+        .mockResolvedValueOnce(null)
+
+      await expect(
+        mergeCollections('user-1', 'c1', 'c2'),
+      ).rejects.toMatchObject({ statusCode: 404, code: 'COLLECTION_NOT_FOUND' })
+      expect(prisma.collection.findFirst).toHaveBeenLastCalledWith({
+        where: { id: 'c2', userId: 'user-1' },
+      })
+      expect(prisma.$transaction).not.toHaveBeenCalled()
+    })
+
     it('moves members and proposals, then deletes the source', async () => {
       ownCollection()
       vi.mocked(prisma.collectionMember.findMany).mockResolvedValue([
@@ -235,6 +249,17 @@ describe('collection.storage', () => {
   })
 
   describe('deleteCollection', () => {
+    it('deletes nothing for a collection of someone else', async () => {
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue(null)
+
+      await expect(deleteCollection('user-1', 'c1')).rejects.toMatchObject({
+        statusCode: 404,
+        code: 'COLLECTION_NOT_FOUND',
+      })
+      expect(prisma.$transaction).not.toHaveBeenCalled()
+      expect(prisma.collection.delete).not.toHaveBeenCalled()
+    })
+
     it('closes the pending proposal as rejected before deleting', async () => {
       ownCollection()
 
@@ -346,6 +371,16 @@ describe('collection.storage', () => {
       expect(prisma.collectionMember.deleteMany).toHaveBeenCalledWith({
         where: { collectionId: 'c1', romId: { in: ['r3'] } },
       })
+    })
+
+    it('accepts nothing for a collection of someone else', async () => {
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue(null)
+
+      await expect(acceptCollection('user-1', 'c1', [])).rejects.toMatchObject({
+        statusCode: 404,
+        code: 'COLLECTION_NOT_FOUND',
+      })
+      expect(prisma.$transaction).not.toHaveBeenCalled()
     })
 
     it('removes nobody when nothing is excluded', async () => {

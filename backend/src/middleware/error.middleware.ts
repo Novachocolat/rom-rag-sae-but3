@@ -4,9 +4,11 @@ import { AppError } from '../lib/error.js'
 import { logger } from '../lib/logger.js'
 
 // Maps Prisma errors without importing any dependency. Their `meta` (model,
-// operation, columns) describes the schema and is never sent to the client
+// operation, columns) describes the schema: it goes to the server log only,
+// never to the client
 interface PrismaError extends Error {
   code?: string
+  meta?: unknown
 }
 
 // Handles errors by formatting them into JSON and hiding away stack trace
@@ -22,6 +24,7 @@ export function errorMiddleware(
   let code = 'INTERNAL_ERROR'
   let message = 'An internal error occurred'
   let details: unknown = undefined
+  let prismaMeta: unknown = undefined
 
   // 1. Classifies the error type
   if (err instanceof AppError) {
@@ -36,6 +39,7 @@ export function errorMiddleware(
     details = err.issues
   } else if (err && typeof err === 'object' && 'code' in err) {
     const prismaErr = err as PrismaError
+    prismaMeta = prismaErr.meta
 
     // Known Prisma errors: unique (P2002), not found (P2025), foreign key (P2003)
     if (prismaErr.code === 'P2002') {
@@ -60,6 +64,7 @@ export function errorMiddleware(
     code,
     path: req.originalUrl,
     method: req.method,
+    ...(prismaMeta === undefined ? {} : { prismaMeta }),
   }
 
   // 3. 5xx are unexpected and logged as errors with their stack, anything else

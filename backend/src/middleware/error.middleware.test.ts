@@ -107,6 +107,21 @@ describe('errorMiddleware', () => {
     expect(JSON.stringify(body)).not.toContain('DatFile')
   })
 
+  it('must keep the Prisma meta in the server log for debugging', () => {
+    const meta = { modelName: 'DatFile', operation: 'a delete' }
+
+    errorMiddleware(
+      { code: 'P2025', meta, message: 'Record to delete does not exist.' },
+      mockReq as Request,
+      mockRes as Response,
+      mockNext,
+    )
+
+    expect(vi.mocked(logger.warn).mock.calls[0]![1]).toMatchObject({
+      prismaMeta: meta,
+    })
+  })
+
   it('must handle Prisma-known error P2025 as a 404 NOT_FOUND', () => {
     const prismaError = {
       code: 'P2025',

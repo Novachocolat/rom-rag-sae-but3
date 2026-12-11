@@ -16,12 +16,16 @@ export function useLogout() {
       })
     },
     onSuccess: () => {
-      // Drops every cached query and client state, so the next account on a
+      // The session query stays in the cache, emptied, so ProtectedRoute,
+      // which observes it, sees the logout and redirects to /login
+      queryClient.setQueryData(['auth', 'me'], null)
+      // Drops every other query and client state, so the next account on a
       // shared browser never sees the data of the previous one
-      queryClient.clear()
+      queryClient.removeQueries({
+        predicate: (query) => query.queryKey[0] !== 'auth',
+      })
       dispatch(resetFilters())
       dispatch(resetReview())
-      queryClient.setQueryData(['auth', 'me'], null)
     },
   })
 }
